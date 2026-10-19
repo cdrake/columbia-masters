@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { answer } from "../shared/records";
 import { answerContent, buildContent, loadSheetData, openApi, todayIn } from "../shared/content";
-import { adminDevApi } from "./admin-dev-api";
+import { adminDevApi, DEV_PHOTO_BASE } from "./admin-dev-api";
 import { loadTenant, sheetUrls } from "./load-tenant";
 import { clubPages, composePage, loadSectionPartials, pageForUrl, renderShell, swimmerPages } from "./pages";
 import * as render from "./render";
@@ -16,6 +16,7 @@ const isSiteTemplate = (p: string) => p === "/index.html";
 
 export function tenantPlugin(webRoot: string, slug: string): Plugin[] {
   let tenant = loadTenant(webRoot, slug);
+  let isDev = false;
 
   // Runs before Vite processes the HTML, so the theme stylesheet link is
   // bundled/hashed; everything else is filled after (see transformIndexHtml below).
@@ -42,6 +43,10 @@ export function tenantPlugin(webRoot: string, slug: string): Plugin[] {
     name: "tenant",
 
     // Reload tenant files on dev-server restart-worthy changes.
+    configResolved(config) {
+      isDev = config.command === "serve";
+    },
+
     configureServer(server) {
       // /api/admin/* backed by the local tenant files (see functions/ for production).
       server.middlewares.use(adminDevApi(webRoot, slug));
@@ -140,6 +145,8 @@ export function tenantPlugin(webRoot: string, slug: string): Plugin[] {
           ? `https://imagedelivery.net/${tenant.config.images.accountHash}/`
           : "",
         ...(tenant.config.teamStore ? { teamStore: tenant.config.teamStore } : {}),
+        // Dev serves uploads from web/.dev-photos/ (admin-dev-api.ts).
+        photoBase: isDev ? DEV_PHOTO_BASE : (tenant.config.photos?.baseUrl ?? ""),
       };
       return `export default ${JSON.stringify(runtime)};`;
     },

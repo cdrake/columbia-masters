@@ -18,6 +18,7 @@ export default defineConfig(() => {
         input: {
           main: resolve(__dirname, "index.html"),
           admin: resolve(__dirname, "admin/index.html"),
+          photos: resolve(__dirname, "admin/photos/index.html"),
         },
       },
     },

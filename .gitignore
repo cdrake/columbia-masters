@@ -27,3 +27,6 @@ data/usms/*.tmp
 data/usms/update/*.tmp
 output/
 sample_data/
+
+# Dev stand-in for the photos R2 bucket
+web/.dev-photos/

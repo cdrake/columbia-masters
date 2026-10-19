@@ -32,7 +32,8 @@ export interface FAQEntry {
 export interface LocationEntry {
   slug: string;
   name: string;
-  photos: { file: string; caption: string }[];
+  /** Static photos use `file` (under gallery/<slug>/); member uploads carry full URLs. */
+  photos: { file: string; caption: string; src?: string; thumb?: string }[];
 }
 
 export interface GalleryEvent {
@@ -42,7 +43,8 @@ export interface GalleryEvent {
   description: string;
   type: "meet" | "social";
   course: string;
-  photos: { file: string; caption: string }[];
+  /** Static photos use `file` (under gallery/<slug>/); member uploads carry full URLs. */
+  photos: { file: string; caption: string; src?: string; thumb?: string }[];
 }
 
 export interface TeamRecord {
