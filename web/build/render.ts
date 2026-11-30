@@ -180,35 +180,21 @@ export function footerResources(t: Tenant): string {
 
 /* ─── Club Assistant integration (optional, opt-in per tenant) ─────────────── */
 
-/** Nav link to the Join band; empty unless Club Assistant is enabled. */
-export function navJoin(t: Tenant): string {
-  return t.config.clubAssistant ? `<li><a href="#join">Join</a></li>` : "";
-}
-
-/** The "Join the Team" band shown below the hero; empty unless Club Assistant is enabled. */
-export function joinSection(t: Tenant): string {
+/** Hero invite paragraph for Club Assistant; empty unless enabled. */
+export function heroJoin(t: Tenant): string {
   const ca = t.config.clubAssistant;
   if (!ca) return "";
   const blurb = ca.blurb
     ? mdInline(ca.blurb)
-    : "Ready to swim with us? Register and manage your membership online through Club Assistant. New members and returning swimmers both start here.";
-  // Club Assistant's registration flow also handles returning members, so we only
-  // show a second button when a club configures a *distinct* member-portal URL —
-  // otherwise it would just duplicate the register link.
-  const memberBtn =
-    ca.memberLoginUrl && ca.memberLoginUrl !== ca.registrationUrl
-      ? `\n          <a href="${esc(ca.memberLoginUrl)}" class="btn btn-outline" target="_blank" rel="noopener">Member login</a>`
-      : "";
-  return `<section id="join" class="join-band">
-      <div class="container join-inner">
-        <h2>Join the Team</h2>
-        <p class="join-blurb">${blurb}</p>
-        <div class="join-actions">
-          <a href="${esc(ca.registrationUrl)}" class="btn btn-primary" target="_blank" rel="noopener">Register with Club Assistant</a>${memberBtn}
-        </div>
-        <p class="join-powered">Secure online registration powered by Club Assistant</p>
-      </div>
-    </section>`;
+    : "Register and manage your membership online through Club Assistant. New members and returning swimmers both start here.";
+  return `<p id="hero-join" class="hero-join">${blurb}</p>`;
+}
+
+/** Hero register button for Club Assistant; empty unless enabled. */
+export function heroCta(t: Tenant): string {
+  const ca = t.config.clubAssistant;
+  if (!ca) return "";
+  return `<a href="${esc(ca.registrationUrl)}" class="btn btn-primary" target="_blank" rel="noopener">Register with Club Assistant</a>`;
 }
 
 /** Footer "Resources" links for Club Assistant; empty unless enabled. */

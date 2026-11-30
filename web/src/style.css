@@ -162,38 +162,13 @@ body {
   border-color: var(--white);
 }
 
-/* ─── Join band (Club Assistant integration; only rendered when enabled) ─── */
+/* ─── Hero Club Assistant invite (only rendered when enabled) ─── */
 
-.join-band {
-  background: linear-gradient(135deg, var(--navy) 0%, var(--blue) 100%);
-  color: var(--white);
-  padding: 3.5rem 0;
-  text-align: center;
-}
-
-.join-band h2 {
-  color: var(--white);
-  font-size: 1.75rem;
-  margin-bottom: 0.75rem;
-}
-
-.join-blurb {
-  max-width: 640px;
-  margin: 0 auto 1.75rem;
+.hero-join {
+  max-width: 600px;
+  margin: 0 auto 2rem;
   opacity: 0.9;
-}
-
-.join-actions {
-  display: flex;
-  gap: 1rem;
-  justify-content: center;
-  flex-wrap: wrap;
-}
-
-.join-powered {
-  margin-top: 1.25rem;
-  font-size: 0.8rem;
-  opacity: 0.7;
+  line-height: 1.5;
 }
 
 /* ─── Sections ─── */

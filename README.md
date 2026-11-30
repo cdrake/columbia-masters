@@ -115,11 +115,11 @@ Only `registrationUrl` is required — find it in Club Assistant under **Online
 Registration** (the public `online_registration.cfm?c=<clubId>` link).
 `memberLoginUrl` and `blurb` are optional (a default blurb is used if omitted).
 
-When the block is present, the site shows a **Join / Register** button in the
-hero, a **"Join the Team"** band below the hero, a **Join** link in the nav, and
-a **Register / Membership** link (plus **Member Login** if `memberLoginUrl` is
-set) in the footer. Clubs that omit the block render none of it — switching
-Club Assistant on or off is just adding or removing this block.
+When the block is present, the hero shows an invite line and a **Register with
+Club Assistant** button, and the footer gets a **Register / Membership** link
+(plus **Member Login** if `memberLoginUrl` is set). Clubs that omit the block
+render none of it — switching Club Assistant on or off is just adding or
+removing this block.
 
 ### Content Keys Reference
 
