@@ -21,6 +21,12 @@ pip install hatch
 hatch shell
 ```
 
+## Adding a Club
+
+To onboard a new club, copy the `tenants/_template/` scaffold and fill it in. See
+[docs/onboarding-a-club.md](docs/onboarding-a-club.md) for the full step-by-step
+(required vs. optional config, content, Google Sheet, records pipeline, and deploy).
+
 ## Keeping Data Up to Date
 
 After clubs compete, refresh everything in one shot:
