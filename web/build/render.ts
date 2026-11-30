@@ -199,17 +199,19 @@ export function joinSection(t: Tenant): string {
   const blurb = ca.blurb
     ? mdInline(ca.blurb)
     : "Ready to swim with us? Register and manage your membership online through Club Assistant. New members and returning swimmers both start here.";
-  // Club Assistant's registration flow also handles returning members, so the
-  // secondary action falls back to the same URL unless a dedicated portal is set.
-  const secondaryUrl = ca.memberLoginUrl ?? ca.registrationUrl;
-  const secondaryLabel = ca.memberLoginUrl ? "Member login" : "Returning member? Renew";
+  // Club Assistant's registration flow also handles returning members, so we only
+  // show a second button when a club configures a *distinct* member-portal URL —
+  // otherwise it would just duplicate the register link.
+  const memberBtn =
+    ca.memberLoginUrl && ca.memberLoginUrl !== ca.registrationUrl
+      ? `\n          <a href="${esc(ca.memberLoginUrl)}" class="btn btn-outline" target="_blank" rel="noopener">Member login</a>`
+      : "";
   return `<section id="join" class="join-band">
       <div class="container join-inner">
         <h2>Join the Team</h2>
         <p class="join-blurb">${blurb}</p>
         <div class="join-actions">
-          <a href="${esc(ca.registrationUrl)}" class="btn btn-primary" target="_blank" rel="noopener">Register with Club Assistant</a>
-          <a href="${esc(secondaryUrl)}" class="btn btn-outline" target="_blank" rel="noopener">${secondaryLabel}</a>
+          <a href="${esc(ca.registrationUrl)}" class="btn btn-primary" target="_blank" rel="noopener">Register with Club Assistant</a>${memberBtn}
         </div>
         <p class="join-powered">Secure online registration powered by Club Assistant</p>
       </div>
