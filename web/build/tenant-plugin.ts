@@ -18,7 +18,6 @@ function sections(t: Tenant): Record<string, string> {
     "board-fallback": render.boardFallback(t),
     "faq-fallback": render.faqFallback(t),
     "nav-join": render.navJoin(t),
-    "hero-cta": render.heroCta(t),
     "join-section": render.joinSection(t),
     "footer-address": render.footerAddress(t),
     "footer-socials": render.footerSocials(t),

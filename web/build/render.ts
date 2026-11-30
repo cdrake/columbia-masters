@@ -185,13 +185,6 @@ export function navJoin(t: Tenant): string {
   return t.config.clubAssistant ? `<li><a href="#join">Join</a></li>` : "";
 }
 
-/** Hero call-to-action button; empty unless Club Assistant is enabled. */
-export function heroCta(t: Tenant): string {
-  const ca = t.config.clubAssistant;
-  if (!ca) return "";
-  return `<a href="${esc(ca.registrationUrl)}" class="btn btn-primary" target="_blank" rel="noopener">Join / Register</a>`;
-}
-
 /** The "Join the Team" band shown below the hero; empty unless Club Assistant is enabled. */
 export function joinSection(t: Tenant): string {
   const ca = t.config.clubAssistant;
