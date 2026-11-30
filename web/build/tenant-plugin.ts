@@ -17,9 +17,13 @@ function sections(t: Tenant): Record<string, string> {
     coaches: render.coachesSection(t),
     "board-fallback": render.boardFallback(t),
     "faq-fallback": render.faqFallback(t),
+    "nav-join": render.navJoin(t),
+    "hero-cta": render.heroCta(t),
+    "join-section": render.joinSection(t),
     "footer-address": render.footerAddress(t),
     "footer-socials": render.footerSocials(t),
     "footer-resources": render.footerResources(t),
+    "footer-clubassistant": render.footerClubAssistant(t),
     copyright: render.copyright(t),
     "json-ld": render.jsonLd(t),
   };

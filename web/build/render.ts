@@ -178,6 +178,57 @@ export function footerResources(t: Tenant): string {
     .join("\n              ");
 }
 
+/* ─── Club Assistant integration (optional, opt-in per tenant) ─────────────── */
+
+/** Nav link to the Join band; empty unless Club Assistant is enabled. */
+export function navJoin(t: Tenant): string {
+  return t.config.clubAssistant ? `<li><a href="#join">Join</a></li>` : "";
+}
+
+/** Hero call-to-action button; empty unless Club Assistant is enabled. */
+export function heroCta(t: Tenant): string {
+  const ca = t.config.clubAssistant;
+  if (!ca) return "";
+  return `<a href="${esc(ca.registrationUrl)}" class="btn btn-primary" target="_blank" rel="noopener">Join / Register</a>`;
+}
+
+/** The "Join the Team" band shown below the hero; empty unless Club Assistant is enabled. */
+export function joinSection(t: Tenant): string {
+  const ca = t.config.clubAssistant;
+  if (!ca) return "";
+  const blurb = ca.blurb
+    ? mdInline(ca.blurb)
+    : "Ready to swim with us? Register and manage your membership online through Club Assistant. New members and returning swimmers both start here.";
+  // Club Assistant's registration flow also handles returning members, so the
+  // secondary action falls back to the same URL unless a dedicated portal is set.
+  const secondaryUrl = ca.memberLoginUrl ?? ca.registrationUrl;
+  const secondaryLabel = ca.memberLoginUrl ? "Member login" : "Returning member? Renew";
+  return `<section id="join" class="join-band">
+      <div class="container join-inner">
+        <h2>Join the Team</h2>
+        <p class="join-blurb">${blurb}</p>
+        <div class="join-actions">
+          <a href="${esc(ca.registrationUrl)}" class="btn btn-primary" target="_blank" rel="noopener">Register with Club Assistant</a>
+          <a href="${esc(secondaryUrl)}" class="btn btn-outline" target="_blank" rel="noopener">${secondaryLabel}</a>
+        </div>
+        <p class="join-powered">Secure online registration powered by Club Assistant</p>
+      </div>
+    </section>`;
+}
+
+/** Footer "Resources" links for Club Assistant; empty unless enabled. */
+export function footerClubAssistant(t: Tenant): string {
+  const ca = t.config.clubAssistant;
+  if (!ca) return "";
+  const items = [
+    `<li><a href="${esc(ca.registrationUrl)}" target="_blank" rel="noopener">Register / Membership</a></li>`,
+  ];
+  if (ca.memberLoginUrl) {
+    items.push(`<li><a href="${esc(ca.memberLoginUrl)}" target="_blank" rel="noopener">Member Login</a></li>`);
+  }
+  return items.join("\n              ");
+}
+
 export function copyright(t: Tenant): string {
   const year = new Date().getFullYear();
   return `&copy; ${year} ${esc(t.config.name)} (${esc(t.config.teamCode)}). All rights reserved.`;

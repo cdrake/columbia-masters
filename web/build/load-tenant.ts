@@ -16,6 +16,22 @@ export interface TenantDocument {
   url: string;
 }
 
+/**
+ * Optional Club Assistant integration. When this block is present on a tenant,
+ * the site shows registration/membership calls-to-action (hero button, a "Join"
+ * band, nav link, footer links) that deep-link into the club's Club Assistant
+ * pages. Tenants without the block render none of it — this is the opt-in toggle
+ * that lets other clubs switch Club Assistant on if they adopt it.
+ */
+export interface TenantClubAssistant {
+  /** Public online-registration URL for new members and renewals. */
+  registrationUrl: string;
+  /** Optional member portal / login URL. When set, a "Member Login" link shows. */
+  memberLoginUrl?: string;
+  /** Optional blurb for the Join band (inline markdown). A default is used if omitted. */
+  blurb?: string;
+}
+
 export interface TenantConfig {
   slug: string;
   teamCode: string;
@@ -32,6 +48,8 @@ export interface TenantConfig {
   socials: TenantSocial[];
   // Optional club documents (e.g. bylaws PDF) linked in the footer "Resources" column.
   documents?: TenantDocument[];
+  // Optional Club Assistant integration (registration/membership CTAs). Opt-in per tenant.
+  clubAssistant?: TenantClubAssistant;
   sheet: { publishedId: string; gids: Record<string, number> };
   records: { startYear: number };
   images?: { accountHash: string };
@@ -141,6 +159,13 @@ export function loadTenant(webRoot: string, slug: string): Tenant {
   }
   req(Array.isArray(config.socials), `tenant.json missing socials[]`);
   // "faq" is an optional sheet tab — tenants that haven't added it yet simply omit the gid.
+  // clubAssistant is optional; when present it must at least carry a registration URL.
+  if (config.clubAssistant) {
+    req(
+      typeof config.clubAssistant.registrationUrl === "string" && config.clubAssistant.registrationUrl,
+      `tenant.json clubAssistant.registrationUrl must be a non-empty string`
+    );
+  }
 
   const contentDir = path.join(dir, "content");
   const aboutFile = path.join(contentDir, "about.md");

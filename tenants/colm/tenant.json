@@ -30,6 +30,10 @@
   "documents": [
     { "label": "Club Bylaws (PDF)", "url": "/bylaws.pdf" }
   ],
+  "clubAssistant": {
+    "registrationUrl": "https://www.clubassistant.com/club/online_registration.cfm?c=2735",
+    "blurb": "Ready to swim with the Columbia Bills? Register and renew online through Club Assistant — it also handles your required US Masters Swimming membership. New members and returning swimmers both start here."
+  },
   "sheet": {
     "publishedId": "2PACX-1vR9y_rKw1wRo0Xqy0T9zKn4qXK3r1GHAXZvivmnIGdtsaxLp3n8TzB3QUQ2IcnBhZYQ-3wRUKiklEbs",
     "gids": {

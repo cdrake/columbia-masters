@@ -98,6 +98,29 @@ To display a site-wide alert banner (pool closed, schedule change, etc.):
 
 To remove the alert, clear the `value` cell for `alert_message`.
 
+### Enabling Club Assistant (registration / membership)
+
+Club Assistant integration is **opt-in per club**, controlled entirely by a
+`clubAssistant` block in that club's `tenants/<slug>/tenant.json`:
+
+```json
+"clubAssistant": {
+  "registrationUrl": "https://www.clubassistant.com/club/online_registration.cfm?c=XXXX",
+  "memberLoginUrl": "https://...",
+  "blurb": "One-line invite shown on the Join band."
+}
+```
+
+Only `registrationUrl` is required — find it in Club Assistant under **Online
+Registration** (the public `online_registration.cfm?c=<clubId>` link).
+`memberLoginUrl` and `blurb` are optional (a default blurb is used if omitted).
+
+When the block is present, the site shows a **Join / Register** button in the
+hero, a **"Join the Team"** band below the hero, a **Join** link in the nav, and
+a **Register / Membership** link (plus **Member Login** if `memberLoginUrl` is
+set) in the footer. Clubs that omit the block render none of it — switching
+Club Assistant on or off is just adding or removing this block.
+
 ### Content Keys Reference
 
 | Key | Where it appears |
