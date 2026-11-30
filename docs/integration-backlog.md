@@ -14,9 +14,10 @@ deep links into Club Assistant pages (and curated data), not live sync.
 
 - **Done — Registration CTA.** Hero "Register with Club Assistant" button + footer
   "Register / Membership" link, driven by `clubAssistant.registrationUrl`.
-- **Idea — Member login / "My Account" portal link.** Footer/nav link to the member
-  portal. Scaffolded via `clubAssistant.memberLoginUrl` (renders only when set); need
-  the real portal URL.
+- **Done — Member login / "My Account" portal link.** Footer "Member Login" link via
+  `clubAssistant.memberLoginUrl`, pointing at the Club Assistant sign-in portal
+  (`/clubs/` — members select the club and log in). A club-specific deep link could
+  replace it later if one is found.
 - **Idea — Meet registration links on events.** Link the club's meets (e.g. Cola
   Classic) to their Club Assistant meet pages / entry forms. Overlaps with the parked
   calendar work below.
