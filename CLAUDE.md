@@ -36,6 +36,7 @@ hatch run publish -- --tenant colm
 hatch run gallery-add -- --name "2026 Cola Classic" --type meet --course lcm
 hatch run gallery-index
 hatch run locations-index
+hatch run video-looks -- --tenant colm       # clip fingerprints for the admin's "Rank videos"
 
 # Web
 cd web && npm run build          # builds default tenant (colm)

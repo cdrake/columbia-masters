@@ -73,6 +73,8 @@ export type PhotoRequest =
   | { action: "delete"; key: string }
   /** Change an uploaded event's name, date, type or course. The slug (its R2 folder) stays. */
   | { action: "event"; event: PhotoEventInput }
+  /** New display order of one event's videos: every key exactly once. */
+  | { action: "order"; slug: string; keys: string[] }
   | { action: "list" };
 
 export interface PhotoResponse {
@@ -300,6 +302,22 @@ export async function handlePhotoRequest(
       const evt = index.events.find((e) => e.slug === slug);
       if (!evt) return fail(404, "That event has no uploads.");
       Object.assign(evt, { name: name.trim(), date, type, course });
+      return index;
+    });
+    if ("status" in result) return result;
+    return okResult(result, await otherTenantsBytes(store, tenant), quotaBytes);
+  }
+
+  if (req.action === "order") {
+    const { slug, keys } = req;
+    const result = await updateIndex(store, ik, (index) => {
+      const evt = index.events.find((e) => e.slug === slug);
+      if (!evt) return fail(404, "That event has no uploads.");
+      const byKey = new Map((evt.videos ?? []).map((v) => [v.key, v]));
+      if (!Array.isArray(keys) || keys.length !== byKey.size || new Set(keys).size !== keys.length || !keys.every((k) => byKey.has(k))) {
+        return fail(409, "The videos changed since the page loaded. Reload and try again.");
+      }
+      evt.videos = keys.map((k) => byKey.get(k)!);
       return index;
     });
     if ("status" in result) return result;

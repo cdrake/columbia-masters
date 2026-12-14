@@ -307,6 +307,10 @@ The gallery counts, per clip, how often it is started and how often it is watche
 
 Setup: Storage & Databases → D1 → Create database (for example `club-stats`; one database serves every club). Then in the Pages project → Settings → Bindings, add a D1 binding named `VIDEO_STATS` to it and redeploy. The table is created on first use. Without the binding the beacons are ignored and the admin page shows no counts. D1's free tier (100k writes a day) is plenty.
 
+### Choosing Which Videos Show First
+
+`hatch run video-looks -- --tenant colm` grabs three tiny frames from every uploaded clip (seeking over HTTP, so clips aren't downloaded whole) and writes a small visual fingerprint per clip to `public/data/video-looks.json`; commit it. Rerun after big uploads. In `/admin/photos/`, **Rank videos by variety and views** reorders the event's videos: each next clip is the one furthest from those already picked, nudged up by plays and more by watches to the end. With no views yet it is pure variety. Press it again after people have watched for a while. Clips marked "Shown first" are the ones the gallery shows before "Show all". Clips uploaded after the last `video-looks` run count as different from everything.
+
 ## Scraper Documentation
 
 For full scraper usage, data formats, and troubleshooting, see [SCRAPER.md](SCRAPER.md).

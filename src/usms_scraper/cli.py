@@ -898,6 +898,13 @@ def cmd_gallery_index(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_video_looks(args: argparse.Namespace) -> int:
+    """Fingerprint each uploaded gallery video so the photo admin can pick a varied set."""
+    from .video_looks import write_video_looks
+
+    return 0 if write_video_looks(load_tenant(args.tenant)) else 1
+
+
 def _write_gallery_index(gallery_dir: Path) -> None:
     """Build and write the gallery index.json."""
     index = build_index(gallery_dir)
@@ -1173,6 +1180,13 @@ Examples:
     )
     gx_parser.add_argument("-v", "--verbose", action="store_true", help="Enable debug logging")
     gx_parser.set_defaults(func=cmd_gallery_index)
+
+    vl_parser = subparsers.add_parser(
+        "video-looks", help="Fingerprint uploaded gallery videos (public/data/video-looks.json)"
+    )
+    vl_parser.add_argument("--tenant", default="colm", help="Tenant slug (default: colm)")
+    vl_parser.add_argument("-v", "--verbose", action="store_true", help="Enable debug logging")
+    vl_parser.set_defaults(func=cmd_video_looks)
 
     # Locations add command
     la_parser = subparsers.add_parser(
