@@ -1,0 +1,99 @@
+/* /admin/photos/ — the upload page scrolls, unlike the editor canvas. */
+.ph-body {
+  overflow: auto;
+}
+
+.ph-body #app {
+  height: auto;
+  min-height: 100vh;
+}
+
+.ph-main {
+  display: grid;
+  gap: 1rem;
+  width: 100%;
+  max-width: 760px;
+  margin: 1rem auto;
+  padding: 0 1rem;
+  box-sizing: border-box;
+}
+
+.ph-card {
+  background: #fff;
+  border-radius: 8px;
+  padding: 1rem 1.25rem;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.08);
+}
+
+.ph-card h1 {
+  font-size: 1.25rem;
+  margin: 0 0 0.25rem;
+}
+
+.ph-card input[type="text"],
+.ph-card input[type="date"],
+.ph-card select {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.ph-meter {
+  color: #555;
+  margin: 0 0 1rem;
+}
+
+.ph-new {
+  border-left: 3px solid var(--blue);
+  padding-left: 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+.ph-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 0.75rem;
+}
+
+.ph-progress {
+  list-style: none;
+  padding: 0;
+  margin: 0.75rem 0 0;
+}
+
+.ph-progress li {
+  padding: 0.15rem 0;
+}
+
+.ph-ok {
+  color: #1b7a3d;
+}
+
+.ph-fail {
+  color: #b42318;
+}
+
+.ph-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 0.75rem;
+}
+
+.ph-item {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.ph-item img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 4px;
+  background: #eee;
+}
+
+.ph-item figcaption {
+  font-size: 0.85em;
+  color: #555;
+}

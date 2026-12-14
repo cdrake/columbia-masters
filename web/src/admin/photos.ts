@@ -1,0 +1,252 @@
+// /admin/photos/ — upload meet and practice photos to the gallery. Photos are
+// resized and re-encoded here (which also strips EXIF/GPS) before they go to
+// /api/admin/photos, which stores them in R2 (see shared/photos.ts).
+
+import "../style.css";
+import "./admin.css";
+import "./photos.css";
+import {
+  MAX_PHOTO_EDGE,
+  photoSlug,
+  THUMB_EDGE,
+  type PhotoEventInput,
+  type PhotoIndex,
+  type PhotoResponse,
+} from "../../shared/photos";
+import type { GalleryEvent } from "../types";
+import { ApiFailure, photos as api } from "./api";
+import tenant from "virtual:tenant";
+import { field, h } from "./dom";
+
+const NEW_EVENT = "__new__";
+
+let state: PhotoResponse;
+/** Events from the static gallery (public/gallery/index.json), so uploads can join them. */
+let staticEvents: PhotoEventInput[] = [];
+
+const ui = {
+  meter: h("p", { class: "ph-meter" }),
+  event: h("select", {}),
+  newFields: h("div", { class: "ph-new", hidden: true }),
+  name: h("input", { type: "text", maxlength: "100", placeholder: "e.g. 2026 SC SCY State Championship" }),
+  date: h("input", { type: "date" }),
+  type: h("select", {}, h("option", { value: "meet" }, "Meet"), h("option", { value: "social" }, "Social / practice")),
+  course: h(
+    "select",
+    {},
+    h("option", { value: "" }, "—"),
+    h("option", { value: "scy" }, "SCY"),
+    h("option", { value: "scm" }, "SCM"),
+    h("option", { value: "lcm" }, "LCM")
+  ),
+  caption: h("input", { type: "text", maxlength: "200", placeholder: "Optional, applies to every photo in this batch" }),
+  files: h("input", { type: "file", accept: "image/*", multiple: true }),
+  upload: h("button", { class: "adm-primary", type: "submit" }, "Upload"),
+  progress: h("ul", { class: "ph-progress" }),
+  existing: h("div", { class: "ph-grid" }),
+  existingTitle: h("h2", { class: "adm-subhead" }),
+};
+
+function fmtBytes(n: number): string {
+  return n >= 1e9 ? `${(n / 1e9).toFixed(2)} GB` : `${(n / 1e6).toFixed(1)} MB`;
+}
+
+function allEvents(index: PhotoIndex): PhotoEventInput[] {
+  const seen = new Map<string, PhotoEventInput>();
+  for (const e of [...index.events, ...staticEvents]) {
+    if (!seen.has(e.slug)) seen.set(e.slug, { slug: e.slug, name: e.name, date: e.date, type: e.type, course: e.course });
+  }
+  return [...seen.values()].sort((a, b) => (b.date || "0").localeCompare(a.date || "0"));
+}
+
+function render(select = ui.event.value) {
+  const { index, usedBytes, quotaBytes } = state;
+  ui.meter.textContent =
+    usedBytes > index.totalBytes
+      ? `${fmtBytes(usedBytes)} of ${fmtBytes(quotaBytes)} shared photo storage used (${fmtBytes(index.totalBytes)} by this club)`
+      : `${fmtBytes(usedBytes)} of ${fmtBytes(quotaBytes)} photo storage used`;
+
+  ui.event.replaceChildren(
+    h("option", { value: NEW_EVENT }, "+ New event…"),
+    ...allEvents(index).map((e) => h("option", { value: e.slug }, e.date ? `${e.name} (${e.date})` : e.name))
+  );
+  ui.event.value = [...ui.event.options].some((o) => o.value === select) ? select : NEW_EVENT;
+  ui.newFields.hidden = ui.event.value !== NEW_EVENT;
+  renderExisting();
+}
+
+function renderExisting() {
+  const evt = state.index.events.find((e) => e.slug === ui.event.value);
+  ui.existingTitle.textContent = evt ? `Uploaded to ${evt.name} (${evt.photos.length})` : "";
+  ui.existing.replaceChildren(
+    ...(evt?.photos ?? []).map((p) => {
+      const del = h("button", { class: "adm-secondary ph-del", type: "button" }, "Delete");
+      del.addEventListener("click", async () => {
+        // Two-step instead of confirm() so it works the same everywhere.
+        if (del.dataset.armed !== "1") {
+          del.dataset.armed = "1";
+          del.textContent = "Confirm delete";
+          del.classList.add("adm-danger");
+          return;
+        }
+        del.disabled = true;
+        try {
+          state = await api({ action: "delete", key: p.key });
+          render();
+        } catch (e) {
+          del.disabled = false;
+          showError(e);
+        }
+      });
+      return h(
+        "figure",
+        { class: "ph-item" },
+        h("img", { src: photoUrl(p.thumb), alt: p.caption || evt!.name, loading: "lazy" }),
+        p.caption ? h("figcaption", {}, p.caption) : null,
+        del
+      );
+    })
+  );
+}
+
+const photoUrl = (key: string) => tenant.photoBase + key;
+
+async function encode(bitmap: ImageBitmap, maxEdge: number, quality: number): Promise<Blob> {
+  const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  return new Promise((resolve, reject) =>
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Could not process image"))), "image/jpeg", quality)
+  );
+}
+
+function toBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result).split(",")[1]);
+    r.onerror = () => reject(r.error);
+    r.readAsDataURL(blob);
+  });
+}
+
+function selectedEvent(): PhotoEventInput | string {
+  if (ui.event.value !== NEW_EVENT) {
+    return allEvents(state.index).find((e) => e.slug === ui.event.value) ?? "Pick an event.";
+  }
+  const name = ui.name.value.trim();
+  if (!name) return "Give the new event a name.";
+  const slug = photoSlug(ui.date.value ? `${ui.date.value.slice(0, 4)} ${name.replace(/^\d{4}\s+/, "")}` : name);
+  if (!slug) return "The event name needs some letters or numbers.";
+  return {
+    slug,
+    name,
+    date: ui.date.value,
+    type: ui.type.value as "meet" | "social",
+    course: ui.course.value,
+  };
+}
+
+async function uploadAll(e: Event) {
+  e.preventDefault();
+  const event = selectedEvent();
+  if (typeof event === "string") return showError(new Error(event));
+  const files = [...(ui.files.files ?? [])];
+  if (!files.length) return showError(new Error("Choose one or more photos."));
+
+  ui.upload.disabled = true;
+  ui.progress.replaceChildren();
+  for (const file of files) {
+    const row = h("li", {}, `${file.name}: preparing…`);
+    ui.progress.append(row);
+    try {
+      const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+      const [photo, thumb] = await Promise.all([encode(bitmap, MAX_PHOTO_EDGE, 0.82), encode(bitmap, THUMB_EDGE, 0.75)]);
+      bitmap.close();
+      row.textContent = `${file.name}: uploading…`;
+      state = await api({
+        action: "upload",
+        event,
+        caption: ui.caption.value.trim() || undefined,
+        photoBase64: await toBase64(photo),
+        thumbBase64: await toBase64(thumb),
+      });
+      row.textContent = `${file.name}: done`;
+      row.className = "ph-ok";
+    } catch (err) {
+      row.textContent = `${file.name}: ${err instanceof ApiFailure ? err.message : "couldn't read this image"}`;
+      row.className = "ph-fail";
+      if (err instanceof ApiFailure && (err.status === 401 || err.status === 507 || err.status === 503)) break;
+    }
+  }
+  ui.files.value = "";
+  ui.upload.disabled = false;
+  render(event.slug);
+}
+
+function showError(e: unknown) {
+  ui.progress.replaceChildren(h("li", { class: "ph-fail" }, e instanceof Error ? e.message : String(e)));
+}
+
+async function main() {
+  const app = document.getElementById("app")!;
+  try {
+    const [res, gallery] = await Promise.all([
+      api({ action: "list" }),
+      fetch("/gallery/index.json")
+        .then((r) => (r.ok ? r.json() : { events: [] }))
+        .catch(() => ({ events: [] })),
+    ]);
+    state = res;
+    staticEvents = (gallery.events ?? []) as GalleryEvent[];
+  } catch (e) {
+    app.replaceChildren(
+      h("p", { class: "adm-fatal" }, e instanceof ApiFailure ? e.message : `Couldn't load photo uploads: ${e}`)
+    );
+    return;
+  }
+
+  ui.event.addEventListener("change", () => {
+    ui.newFields.hidden = ui.event.value !== NEW_EVENT;
+    renderExisting();
+  });
+  ui.newFields.append(
+    field("Event name", ui.name),
+    h("div", { class: "ph-row" }, field("Date", ui.date), field("Type", ui.type), field("Course", ui.course))
+  );
+
+  app.replaceChildren(
+    h(
+      "header",
+      { class: "adm-top" },
+      h("div", { class: "adm-brand" }, "Photo Uploads"),
+      h("a", { class: "adm-top-link", href: "/admin/" }, "Site editor"),
+      h("a", { class: "adm-top-link", href: "/#gallery", target: "_blank", rel: "noopener" }, "View gallery ↗")
+    ),
+    h(
+      "main",
+      { class: "ph-main" },
+      h(
+        "form",
+        { class: "ph-card", onsubmit: uploadAll },
+        h("h1", {}, "Add photos to the gallery"),
+        ui.meter,
+        field("Event", ui.event),
+        ui.newFields,
+        field("Caption", ui.caption),
+        field(
+          "Photos",
+          ui.files,
+          `Photos are resized to ${MAX_PHOTO_EDGE}px and location data is removed before upload.`
+        ),
+        h("div", { class: "adm-actions" }, ui.upload),
+        ui.progress
+      ),
+      h("section", { class: "ph-card" }, ui.existingTitle, ui.existing)
+    )
+  );
+  render();
+}
+
+main();

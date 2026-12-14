@@ -9,6 +9,7 @@ import type {
   FAQEntry,
 } from "./types";
 import tenant from "virtual:tenant";
+import { indexKey, type PhotoIndex } from "../shared/photos";
 import { fetchAllSheets } from "./sheets";
 import { EVENT_STORE_BUTTON, TEAM_STORE_KEYWORD, teamStoreForm } from "../shared/team-store";
 import { initThemePreview } from "./theme-preview";
@@ -325,16 +326,46 @@ async function initGallery() {
     const res = await fetch(`${import.meta.env.BASE_URL}gallery/index.json`);
     if (!res.ok) return;
     const data = await res.json();
-    galleryEvents = ((data.events ?? []) as GalleryEvent[]).filter((e) => e.photos.length > 0);
+    galleryEvents = (data.events ?? []) as GalleryEvent[];
   } catch {
-    return;
+    galleryEvents = [];
   }
+  galleryEvents = mergeUploads(galleryEvents, await fetchUploads()).filter((e) => e.photos.length > 0);
   if (!galleryEvents.length) return;
 
   $<HTMLElement>("#gallery").hidden = false;
   renderGalleryNav();
   selectGalleryEvent(galleryEvents[0].slug);
   wireGalleryLightbox();
+}
+
+/** Member uploads from the photo bucket (shared/photos.ts); fetched directly, no Function. */
+async function fetchUploads(): Promise<PhotoIndex | null> {
+  if (!tenant.photoBase) return null;
+  try {
+    const res = await fetch(`${tenant.photoBase}${indexKey(tenant.slug)}`, { cache: "no-cache" });
+    return res.ok ? ((await res.json()) as PhotoIndex) : null;
+  } catch {
+    return null;
+  }
+}
+
+function mergeUploads(events: GalleryEvent[], uploads: PhotoIndex | null): GalleryEvent[] {
+  if (!uploads?.events.length) return events;
+  const merged = events.map((e) => ({ ...e, photos: [...e.photos] }));
+  for (const u of uploads.events) {
+    const photos = u.photos.map((p) => ({
+      file: "",
+      caption: p.caption,
+      src: tenant.photoBase + p.key,
+      thumb: tenant.photoBase + p.thumb,
+    }));
+    const existing = merged.find((e) => e.slug === u.slug);
+    if (existing) existing.photos.push(...photos);
+    else merged.push({ slug: u.slug, name: u.name, date: u.date, description: "", type: u.type, course: u.course, photos });
+  }
+  // Newest first; undated events (e.g. "Miscellaneous") last.
+  return merged.sort((a, b) => (b.date || "0").localeCompare(a.date || "0"));
 }
 
 function renderGalleryNav() {
@@ -380,7 +411,7 @@ function selectGalleryEvent(slug: string) {
     ? evt.photos
         .map(
           (p) => `<figure class="gallery-photo">
-          <img src="${esc(base + p.file)}" alt="${esc(p.caption || evt.name)}" loading="lazy" />
+          <img src="${esc(p.thumb ?? p.src ?? base + p.file)}" data-full="${esc(p.src ?? base + p.file)}" alt="${esc(p.caption || evt.name)}" loading="lazy" />
           ${p.caption ? `<figcaption>${esc(p.caption)}</figcaption>` : ""}
         </figure>`
         )
@@ -445,7 +476,7 @@ function wireGalleryLightbox() {
     if (!img) return;
     const overlay = document.createElement("div");
     overlay.className = "gallery-lightbox";
-    overlay.innerHTML = `<img src="${img.src}" alt="${img.alt}" />`;
+    overlay.innerHTML = `<img src="${esc(img.dataset.full || img.src)}" alt="${esc(img.alt)}" />`;
     overlay.addEventListener("click", () => overlay.remove());
     document.body.appendChild(overlay);
   });
@@ -541,7 +572,7 @@ async function initLocationInfo(
     if (!img) return;
     const overlay = document.createElement("div");
     overlay.className = "gallery-lightbox";
-    overlay.innerHTML = `<img src="${img.src}" alt="${img.alt}" />`;
+    overlay.innerHTML = `<img src="${esc(img.dataset.full || img.src)}" alt="${esc(img.alt)}" />`;
     overlay.addEventListener("click", () => overlay.remove());
     document.body.appendChild(overlay);
   });

@@ -19,6 +19,41 @@ import {
   type PublishResult,
 } from "../shared/publish";
 import { siteFileContent, sitePath, type SiteSettings } from "../shared/site";
+import { DEFAULT_QUOTA_BYTES, emptyIndex, handlePhotoRequest, type PhotoIndex, type PhotoStore } from "../shared/photos";
+
+/** Dev stand-in for the R2 bucket: web/.dev-photos/ (gitignored), served at DEV_PHOTO_BASE. */
+export const DEV_PHOTO_BASE = "/dev-photos/";
+
+function diskPhotoStore(root: string): PhotoStore {
+  const file = (key: string) => path.join(root, ...key.split("/"));
+  return {
+    async readIndex(key) {
+      const f = file(key);
+      if (!fs.existsSync(f)) return { index: emptyIndex(), version: null };
+      const text = fs.readFileSync(f, "utf8");
+      return { index: JSON.parse(text) as PhotoIndex, version: crypto.createHash("sha1").update(text).digest("hex") };
+    },
+    async writeIndex(key, index, version) {
+      const f = file(key);
+      const now = fs.existsSync(f) ? crypto.createHash("sha1").update(fs.readFileSync(f)).digest("hex") : null;
+      if (now !== version) return false;
+      fs.mkdirSync(path.dirname(f), { recursive: true });
+      fs.writeFileSync(f, JSON.stringify(index));
+      return true;
+    },
+    async putJpeg(key, bytes) {
+      fs.mkdirSync(path.dirname(file(key)), { recursive: true });
+      fs.writeFileSync(file(key), bytes);
+    },
+    async remove(keys) {
+      for (const k of keys) fs.rmSync(file(k), { force: true });
+    },
+    async tenants() {
+      if (!fs.existsSync(root)) return [];
+      return fs.readdirSync(root, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
+    },
+  };
+}
 
 function readPageFiles(repoRoot: string, slug: string): Record<string, string> {
   const dir = path.join(repoRoot, pagesDir(slug));
@@ -56,6 +91,7 @@ async function readBody(req: Connect.IncomingMessage): Promise<string> {
 
 export function adminDevApi(webRoot: string, tenant: string): Connect.NextHandleFunction {
   const repoRoot = path.resolve(webRoot, "..");
+  const photoRoot = path.join(webRoot, ".dev-photos");
 
   return async (req, res, next) => {
     const url = req.url?.split("?")[0];
@@ -73,6 +109,21 @@ export function adminDevApi(webRoot: string, tenant: string): Connect.NextHandle
           backend: "dev",
         };
         return send(res, 200, state);
+      }
+
+      if (url === "/api/admin/photos" && req.method === "POST") {
+        const body = JSON.parse(await readBody(req));
+        const { status, body: out } = await handlePhotoRequest(diskPhotoStore(photoRoot), tenant, body, DEFAULT_QUOTA_BYTES);
+        return send(res, status, out);
+      }
+
+      if (url?.startsWith(DEV_PHOTO_BASE) && req.method === "GET") {
+        const rel = decodeURIComponent(url.slice(DEV_PHOTO_BASE.length));
+        const f = path.resolve(photoRoot, rel);
+        if (!f.startsWith(photoRoot + path.sep) || !fs.existsSync(f)) return send(res, 404, { error: "Not found" });
+        res.setHeader("Content-Type", f.endsWith(".json") ? "application/json" : "image/jpeg");
+        res.setHeader("Cache-Control", "no-cache");
+        return res.end(fs.readFileSync(f));
       }
 
       if (url === "/api/admin/publish" && req.method === "POST") {

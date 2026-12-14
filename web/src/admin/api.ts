@@ -1,3 +1,4 @@
+import type { PhotoRequest, PhotoResponse } from "../../shared/photos";
 import type { AdminState, ApiError, PublishRequest, PublishResult } from "../../shared/publish";
 
 export class ApiFailure extends Error {
@@ -36,6 +37,13 @@ export const loadState = () => call<AdminState>("/api/admin/state", { cache: "no
 
 export const publish = (req: PublishRequest) =>
   call<PublishResult>("/api/admin/publish", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(req),
+  });
+
+export const photos = (req: PhotoRequest) =>
+  call<PhotoResponse>("/api/admin/photos", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(req),

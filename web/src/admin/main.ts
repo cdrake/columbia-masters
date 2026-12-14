@@ -151,6 +151,7 @@ function propsChanged() {
 const ui = {
   status: h("div", { class: "adm-status", role: "status" }),
   view: h("a", { class: "adm-top-link", target: "_blank", rel: "noopener" }, "View live page ↗"),
+  photos: h("a", { class: "adm-top-link", href: "/admin/photos/" }, "Photos"),
   design: h("button", { type: "button", class: "adm-secondary", onclick: () => designFlow() }, "Design"),
   discard: h("button", { type: "button", class: "adm-secondary", onclick: () => discard() }, "Discard changes"),
   publish: h("button", { type: "button", class: "adm-primary", onclick: () => publishFlow() }, "Publish"),
@@ -171,7 +172,7 @@ function mountSkeleton() {
       { class: "adm-top" },
       h("div", { class: "adm-brand" }, "Site Editor ", h("span", {}, server.tenant.toUpperCase())),
       ui.status,
-      h("div", { class: "adm-actions" }, ui.user, ui.view, ui.design, ui.discard, ui.publish)
+      h("div", { class: "adm-actions" }, ui.user, ui.photos, ui.view, ui.design, ui.discard, ui.publish)
     ),
     h(
       "div",

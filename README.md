@@ -203,6 +203,34 @@ Every club can choose a site template in the editor, much like picking a theme i
 
 > Admin edits land on `main`. Run `git pull` before pushing local `hatch run refresh` commits.
 
+## Photo Uploads (R2)
+
+`/admin/photos/` lets signed-in admins upload meet and practice photos to the gallery. The browser resizes each photo to 2048px plus a 480px thumbnail and re-encodes it as JPEG, which drops EXIF and GPS data. The `POST /api/admin/photos` Function then stores the files in an R2 bucket under `<slug>/<event>/` and updates `<slug>/index.json`. The site reads that index and the images straight from the bucket's public domain, so viewing the gallery never runs a Function. Uploaded events are merged into the static `gallery/index.json` events.
+
+It stays inside Cloudflare's free tier:
+- **Storage.** R2 gives 10 GB per account. Uploads stop at `PHOTOS_QUOTA_BYTES`, which defaults to 8 GB. The quota is counted across **every club sharing the bucket**, not per club, and the upload page shows how much is used.
+- **Writes.** Each upload costs about 4–6 Class A operations against a free 1M per month.
+- **Reads.** Gallery views come from the bucket's custom domain, which is cached and has free egress.
+
+Dev: `npm run dev` stores uploads in `web/.dev-photos/` (gitignored) and serves them at `/dev-photos/`. No setup is needed.
+
+### One-time setup (Cloudflare dashboard)
+
+1. **Create the bucket.** Go to R2 → Create bucket, for example `club-photos`. Use one bucket for all clubs. Enabling R2 may ask for a payment method even on the free plan; usage under the limits above isn't billed.
+2. **Bind it.** In the Pages project → Settings → Bindings, add an R2 bucket binding named **`PHOTOS`** to that bucket, for **Production only**. A Preview binding to the same bucket would put test uploads into the live gallery, so either leave Preview unbound (uploads then return a clean "not set up" error) or bind it to a separate test bucket. Optionally set the `PHOTOS_QUOTA_BYTES` variable, for example `8000000000`.
+3. **Public domain.** In the bucket → Settings → Custom Domains, add one such as `photos.columbiamastersswim.org`. Don't use the `r2.dev` URL: it is rate-limited and not cached.
+4. **CORS.** In the bucket → Settings → CORS policy, allow `GET` from the club site origin(s):
+   ```json
+   [{ "AllowedOrigins": ["https://columbiamastersswim.org"], "AllowedMethods": ["GET"], "AllowedHeaders": ["*"], "MaxAgeSeconds": 86400 }]
+   ```
+   The `<img>` tags work without this policy, but fetching `index.json` from the site doesn't.
+5. **Tenant config.** Add this to `tenants/<slug>/tenant.json`:
+   ```json
+   "photos": { "baseUrl": "https://photos.columbiamastersswim.org/" }
+   ```
+   Then redeploy. Without `photos.baseUrl` the site shows only the static gallery.
+6. **Access.** `/admin/photos/` and `/api/admin/photos` are already covered by the editor's Access application (`/admin*`, `/api/admin/*`). Everyone on its Allow policy can upload. Each person who signs in takes an Access seat (the free plan has 50, shared across clubs).
+
 ## Scraper Documentation
 
 For full scraper usage, data formats, and troubleshooting, see [SCRAPER.md](SCRAPER.md).

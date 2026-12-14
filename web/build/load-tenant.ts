@@ -46,6 +46,8 @@ export interface TenantConfig {
   images?: { accountHash: string };
   /** Optional hero logo: a path under public/ (use a light variant — the hero is dark). */
   logo?: { src: string; alt: string; width: number; height: number };
+  /** Member photo uploads: public URL of the R2 bucket (ends with "/"). */
+  photos?: { baseUrl: string };
   /** IANA zone for "upcoming" event filtering; defaults to America/New_York. */
   timeZone?: string;
   /** State (lmsc) sites: member clubs, for the content API and llms.txt. */
@@ -230,6 +232,12 @@ export function loadTenant(webRoot: string, slug: string): Tenant {
     faq: normalizeTab("faq", rows("faq")),
     content: normalizeTab("content", Object.entries(contentMap).map(([key, value]) => ({ key, value }))),
   };
+  if (config.photos !== undefined) {
+    req(
+      /^https:\/\/[^\s"'<>]+\/$/.test(config.photos.baseUrl ?? ""),
+      `tenant.json photos.baseUrl must be an https URL ending in "/"`
+    );
+  }
   if (config.timeZone !== undefined) {
     let ok = true;
     try {

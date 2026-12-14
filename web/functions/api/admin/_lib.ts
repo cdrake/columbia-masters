@@ -19,6 +19,22 @@ export interface Env {
   ACCESS_TEAM_DOMAIN: string;
   /** Application Audience (AUD) tag of the Access application. */
   ACCESS_AUD: string;
+  /** Optional R2 bucket binding for member photo uploads (photos.ts). */
+  PHOTOS?: R2Bucket;
+  /** Optional storage cap in bytes for PHOTOS; defaults to DEFAULT_QUOTA_BYTES. */
+  PHOTOS_QUOTA_BYTES?: string;
+}
+
+/** The few R2 binding methods photos.ts uses (avoids a workers-types dependency). */
+export interface R2Bucket {
+  get(key: string): Promise<{ etag: string; text(): Promise<string> } | null>;
+  put(
+    key: string,
+    value: Uint8Array | string,
+    options?: { httpMetadata?: { contentType?: string; cacheControl?: string }; onlyIf?: { etagMatches?: string } }
+  ): Promise<unknown | null>;
+  delete(keys: string | string[]): Promise<void>;
+  list(options?: { delimiter?: string }): Promise<{ delimitedPrefixes: string[] }>;
 }
 
 export interface Data extends Record<string, unknown> {
