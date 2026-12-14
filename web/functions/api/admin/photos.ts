@@ -4,7 +4,7 @@
 // The public gallery reads <tenant>/index.json from the bucket's public URL,
 // never through a Function.
 
-import { DEFAULT_QUOTA_BYTES, emptyIndex, handlePhotoRequest, type PhotoIndex, type PhotoStore } from "../../../shared/photos";
+import { DEFAULT_QUOTA_BYTES, emptyIndex, handlePhotoRequest, handleVideoUpload, type PhotoIndex, type PhotoStore } from "../../../shared/photos";
 import { fail, json, type AdminFunction, type R2Bucket } from "./_lib";
 
 function r2Store(bucket: R2Bucket): PhotoStore {
@@ -23,10 +23,10 @@ function r2Store(bucket: R2Bucket): PhotoStore {
       });
       return res !== null;
     },
-    async putJpeg(key, bytes) {
+    async putFile(key, bytes, contentType) {
       // Keys are unique per upload, so browsers and the CDN can cache them forever.
       await bucket.put(key, bytes, {
-        httpMetadata: { contentType: "image/jpeg", cacheControl: "public, max-age=31536000, immutable" },
+        httpMetadata: { contentType, cacheControl: "public, max-age=31536000, immutable" },
       });
     },
     async remove(keys) {
@@ -44,12 +44,24 @@ export const onRequestPost: AdminFunction = async ({ request, env }) => {
   if (!env.PHOTOS) return fail(503, "Photo uploads aren't set up on this deployment yet (no PHOTOS bucket).");
   const quota = Number(env.PHOTOS_QUOTA_BYTES) || DEFAULT_QUOTA_BYTES;
 
+  const store = r2Store(env.PHOTOS);
+  if (request.headers.get("Content-Type")?.startsWith("multipart/form-data")) {
+    let form: FormData;
+    try {
+      form = await request.formData();
+    } catch {
+      return fail(400, "Expected a multipart video upload.");
+    }
+    const { status, body: out } = await handleVideoUpload(store, env.TENANT, form, quota);
+    return json(status, out);
+  }
+
   let body: unknown;
   try {
     body = await request.json();
   } catch {
     return fail(400, "Expected a JSON body.");
   }
-  const { status, body: out } = await handlePhotoRequest(r2Store(env.PHOTOS), env.TENANT, body, quota);
+  const { status, body: out } = await handlePhotoRequest(store, env.TENANT, body, quota);
   return json(status, out);
 };

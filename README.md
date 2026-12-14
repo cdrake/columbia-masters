@@ -231,6 +231,24 @@ Dev: `npm run dev` stores uploads in `web/.dev-photos/` (gitignored) and serves 
    Then redeploy. Without `photos.baseUrl` the site shows only the static gallery.
 6. **Access.** `/admin/photos/` and `/api/admin/photos` are already covered by the editor's Access application (`/admin*`, `/api/admin/*`). Everyone on its Allow policy can upload. Each person who signs in takes an Access seat (the free plan has 50, shared across clubs).
 
+### Gallery Video
+
+The same page takes short MP4 clips (up to 10 MB each) alongside photos. The browser grabs a frame about 1 second in as the poster, and the Function stores `<id>.mp4` plus `<id>-poster.jpg` in the same bucket and index. The gallery shows them with `<video preload="none">`, so nothing downloads until someone presses play. R2 serves byte ranges, so seeking works without a streaming service.
+
+Videos are not re-encoded on upload; prepare them first. This turns camera footage (GoPro and similar) into 20-second 720p clips, each about 8 MB:
+
+```bash
+for f in GX*.MP4; do
+  ffmpeg -hide_banner -loglevel error -i "$f" -map 0:v:0 -map '0:a:0?' \
+    -vf scale=-2:720 -c:v libx264 -preset veryfast -crf 23 -maxrate 3M -bufsize 6M \
+    -pix_fmt yuv420p -force_key_frames 'expr:gte(t,n_forced*20)' -c:a aac -b:a 96k \
+    -f segment -segment_time 20 -reset_timestamps 1 \
+    -segment_format_options movflags=+faststart "${f%.MP4}_%02d.mp4"
+done
+```
+
+`movflags=+faststart` moves the index to the front so playback starts before the whole file arrives. At ~8 MB a clip, 100 clips use about 0.8 GB of the shared quota.
+
 ## Scraper Documentation
 
 For full scraper usage, data formats, and troubleshooting, see [SCRAPER.md](SCRAPER.md).

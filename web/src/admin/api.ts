@@ -42,6 +42,10 @@ export const publish = (req: PublishRequest) =>
     body: JSON.stringify(req),
   });
 
+/** Multipart: "meta" (VideoMeta JSON), "video", "poster"; the browser sets the boundary header. */
+export const uploadVideo = (form: FormData) =>
+  call<PhotoResponse>("/api/admin/photos", { method: "POST", body: form });
+
 export const photos = (req: PhotoRequest) =>
   call<PhotoResponse>("/api/admin/photos", {
     method: "POST",
