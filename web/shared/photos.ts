@@ -71,6 +71,8 @@ export type PhotoRequest =
       thumbBase64: string;
     }
   | { action: "delete"; key: string }
+  /** Change an uploaded event's name, date, type or course. The slug (its R2 folder) stays. */
+  | { action: "event"; event: PhotoEventInput }
   | { action: "list" };
 
 export interface PhotoResponse {
@@ -287,6 +289,20 @@ export async function handlePhotoRequest(
     if ("status" in result) return result;
     // Index first, files second: a failed delete leaves an orphan file, never a broken image.
     await store.remove(removed);
+    return okResult(result, await otherTenantsBytes(store, tenant), quotaBytes);
+  }
+
+  if (req.action === "event") {
+    const errs = validateEvent(req.event);
+    if (errs.length) return fail(400, "Invalid event.", errs);
+    const { slug, name, date, type, course } = req.event;
+    const result = await updateIndex(store, ik, (index) => {
+      const evt = index.events.find((e) => e.slug === slug);
+      if (!evt) return fail(404, "That event has no uploads.");
+      Object.assign(evt, { name: name.trim(), date, type, course });
+      return index;
+    });
+    if ("status" in result) return result;
     return okResult(result, await otherTenantsBytes(store, tenant), quotaBytes);
   }
 

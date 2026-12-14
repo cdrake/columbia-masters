@@ -23,6 +23,17 @@ import { field, h } from "./dom";
 
 const NEW_EVENT = "__new__";
 
+function courseSelect() {
+  return h(
+    "select",
+    {},
+    h("option", { value: "" }, "—"),
+    h("option", { value: "scy" }, "SCY"),
+    h("option", { value: "scm" }, "SCM"),
+    h("option", { value: "lcm" }, "LCM")
+  );
+}
+
 let state: PhotoResponse;
 /** Events from the static gallery (public/gallery/index.json), so uploads can join them. */
 let staticEvents: PhotoEventInput[] = [];
@@ -34,20 +45,19 @@ const ui = {
   name: h("input", { type: "text", maxlength: "100", placeholder: "e.g. 2026 SC SCY State Championship" }),
   date: h("input", { type: "date" }),
   type: h("select", {}, h("option", { value: "meet" }, "Meet"), h("option", { value: "social" }, "Social / practice")),
-  course: h(
-    "select",
-    {},
-    h("option", { value: "" }, "—"),
-    h("option", { value: "scy" }, "SCY"),
-    h("option", { value: "scm" }, "SCM"),
-    h("option", { value: "lcm" }, "LCM")
-  ),
+  course: courseSelect(),
   caption: h("input", { type: "text", maxlength: "200", placeholder: "Optional, applies to every file in this batch" }),
   files: h("input", { type: "file", accept: "image/*,video/mp4", multiple: true }),
   upload: h("button", { class: "adm-primary", type: "submit" }, "Upload"),
   progress: h("ul", { class: "ph-progress" }),
   existing: h("div", { class: "ph-grid" }),
   existingTitle: h("h2", { class: "adm-subhead" }),
+  edit: h("form", { class: "ph-edit", hidden: true }),
+  editName: h("input", { type: "text", maxlength: "100", required: true }),
+  editDate: h("input", { type: "date" }),
+  editType: h("select", {}, h("option", { value: "meet" }, "Meet"), h("option", { value: "social" }, "Social / practice")),
+  editCourse: courseSelect(),
+  editSave: h("button", { class: "adm-secondary", type: "submit" }, "Save event details"),
 };
 
 function fmtBytes(n: number): string {
@@ -85,6 +95,14 @@ function renderExisting() {
     ...(evt?.videos ?? []).map((v) => ({ key: v.key, preview: v.poster, caption: v.caption ? `▶ ${v.caption}` : "▶ Video" })),
   ];
   ui.existingTitle.textContent = evt ? `Uploaded to ${evt.name} (${items.length})` : "";
+  // Only uploaded events are editable; static gallery events live in the repo.
+  ui.edit.hidden = !evt;
+  if (evt) {
+    ui.editName.value = evt.name;
+    ui.editDate.value = evt.date;
+    ui.editType.value = evt.type;
+    ui.editCourse.value = evt.course;
+  }
   ui.existing.replaceChildren(
     ...items.map((p) => {
       const del = h("button", { class: "adm-secondary ph-del", type: "button" }, "Delete");
@@ -241,6 +259,30 @@ async function uploadAll(e: Event) {
   render(event.slug);
 }
 
+async function saveEvent(e: Event) {
+  e.preventDefault();
+  const slug = ui.event.value;
+  ui.editSave.disabled = true;
+  try {
+    state = await api({
+      action: "event",
+      event: {
+        slug,
+        name: ui.editName.value.trim(),
+        date: ui.editDate.value,
+        type: ui.editType.value as "meet" | "social",
+        course: ui.editCourse.value,
+      },
+    });
+    render(slug);
+    ui.progress.replaceChildren(h("li", { class: "ph-ok" }, "Event details saved."));
+  } catch (err) {
+    showError(err);
+  } finally {
+    ui.editSave.disabled = false;
+  }
+}
+
 function showError(e: unknown) {
   ui.progress.replaceChildren(h("li", { class: "ph-fail" }, e instanceof Error ? e.message : String(e)));
 }
@@ -271,6 +313,12 @@ async function main() {
     field("Event name", ui.name),
     h("div", { class: "ph-row" }, field("Date", ui.date), field("Type", ui.type), field("Course", ui.course))
   );
+  ui.edit.addEventListener("submit", saveEvent);
+  ui.edit.append(
+    field("Event name", ui.editName),
+    h("div", { class: "ph-row" }, field("Date", ui.editDate), field("Type", ui.editType), field("Course", ui.editCourse)),
+    h("div", { class: "adm-actions" }, ui.editSave)
+  );
 
   app.replaceChildren(
     h(
@@ -299,7 +347,7 @@ async function main() {
         h("div", { class: "adm-actions" }, ui.upload),
         ui.progress
       ),
-      h("section", { class: "ph-card" }, ui.existingTitle, ui.existing)
+      h("section", { class: "ph-card" }, ui.existingTitle, ui.edit, ui.existing)
     )
   );
   render();

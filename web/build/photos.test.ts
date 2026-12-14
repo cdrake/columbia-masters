@@ -62,3 +62,16 @@ test("video upload rejects non-MP4 files and respects the quota", async () => {
   assert.equal((await handleVideoUpload(store, "colm", videoForm(mp4), 10)).status, 507);
   assert.equal(files.size, 0);
 });
+
+test("editing an event changes its details and keeps its uploads", async () => {
+  const { store } = memoryStore();
+  await handleVideoUpload(store, "colm", videoForm(mp4), 1e9);
+  const edit = { ...event, name: " Cola Classic ", course: "scm" };
+  const res = await handlePhotoRequest(store, "colm", { action: "event", event: edit }, 1e9);
+  const [evt] = (res.body as { index: PhotoIndex }).index.events;
+  assert.equal(evt.name, "Cola Classic");
+  assert.equal(evt.course, "scm");
+  assert.equal(evt.videos!.length, 1);
+  const missing = { ...edit, slug: "nope" };
+  assert.equal((await handlePhotoRequest(store, "colm", { action: "event", event: missing }, 1e9)).status, 404);
+});
