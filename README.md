@@ -285,7 +285,7 @@ Dev: `npm run dev` stores uploads in `web/.dev-photos/` (gitignored) and serves 
 
 ### Gallery Video
 
-The same page takes short MP4 clips (up to 10 MB each) alongside photos. The browser grabs a frame about 1 second in as the poster, and the Function stores `<id>.mp4` plus `<id>-poster.jpg` in the same bucket and index. The gallery shows them with `<video preload="none">`, so nothing downloads until someone presses play. R2 serves byte ranges, so seeking works without a streaming service.
+The same page takes short MP4 clips (up to 10 MB each) alongside photos. The browser grabs a frame about 1 second in as the poster, and the Function stores `<id>.mp4` plus `<id>-poster.jpg` in the same bucket and index. The gallery shows them with `<video preload="none">`, so nothing downloads until someone presses play. Each event shows its first 6 videos (upload order) with a "Show all" button for the rest; change the count with `"videosShown"` in tenant.json `photos`. R2 serves byte ranges, so seeking works without a streaming service.
 
 Videos are not re-encoded on upload; prepare them first. This turns camera footage (GoPro and similar) into 20-second 720p clips, each about 8 MB:
 

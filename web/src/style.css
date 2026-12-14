@@ -739,6 +739,10 @@ body {
   margin: 0;
 }
 
+.gallery-show-all {
+  margin: 0 1.5rem 1rem;
+}
+
 .gallery-photo img {
   width: 100%;
   height: 220px;

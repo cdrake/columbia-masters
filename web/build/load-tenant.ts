@@ -47,7 +47,7 @@ export interface TenantConfig {
   /** Optional hero logo: a path under public/ (use a light variant — the hero is dark). */
   logo?: { src: string; alt: string; width: number; height: number };
   /** Member photo uploads: public URL of the R2 bucket (ends with "/"). */
-  photos?: { baseUrl: string };
+  photos?: { baseUrl: string; videosShown?: number };
   /** IANA zone for "upcoming" event filtering; defaults to America/New_York. */
   timeZone?: string;
   /** State (lmsc) sites: member clubs, for the content API and llms.txt. */
@@ -254,6 +254,8 @@ export function loadTenant(webRoot: string, slug: string): Tenant {
       /^https:\/\/[^\s"'<>]+\/$/.test(config.photos.baseUrl ?? ""),
       `tenant.json photos.baseUrl must be an https URL ending in "/"`
     );
+    const shown = config.photos.videosShown;
+    req(shown === undefined || (Number.isInteger(shown) && shown >= 0), "tenant.json photos.videosShown must be a whole number");
   }
   if (config.timeZone !== undefined) {
     let ok = true;

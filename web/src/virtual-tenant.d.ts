@@ -19,6 +19,8 @@ declare module "virtual:tenant" {
     teamStore?: import("../shared/team-store").TeamStore;
     /** Public URL of the photo-upload bucket ("" = uploads not configured); <slug>/index.json lists them. */
     photoBase: string;
+    /** Videos shown per gallery event before "Show all" (tenant.json photos.videosShown, default 6). */
+    videosShown: number;
   }
   const tenant: TenantRuntime;
   export default tenant;

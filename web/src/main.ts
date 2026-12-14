@@ -418,9 +418,10 @@ function selectGalleryEvent(slug: string) {
 
   const videos = evt.videos ?? [];
   // preload="none": nothing downloads until someone presses play.
+  const hiddenVideos = Math.max(0, videos.length - tenant.videosShown);
   const videosHtml = videos
     .map(
-      (v) => `<figure class="gallery-photo gallery-video">
+      (v, i) => `<figure class="gallery-photo gallery-video"${i >= tenant.videosShown ? " hidden" : ""}>
           <video controls playsinline preload="none" poster="${esc(v.poster)}" src="${esc(v.src)}" aria-label="${esc(v.caption || evt.name)}"></video>
           ${v.caption ? `<figcaption>${esc(v.caption)}</figcaption>` : ""}
         </figure>`
@@ -475,6 +476,7 @@ function selectGalleryEvent(slug: string) {
     </div>
     ${evt.description ? `<p class="gallery-description">${md(evt.description)}</p>` : ""}
     <div class="gallery-photos ${evt.photos.length + videos.length === 1 ? "gallery-photos-single" : ""}">${photosHtml}</div>
+    ${hiddenVideos ? `<button type="button" class="btn btn-primary gallery-show-all">Show all ${videos.length} videos</button>` : ""}
     ${recordsHtml}
   `;
 }
@@ -491,6 +493,12 @@ function findMatchingRecords(meet: string, course: string): TeamRecord[] {
 
 function wireGalleryLightbox() {
   $<HTMLDivElement>("#gallery-detail").addEventListener("click", (e) => {
+    const showAll = (e.target as HTMLElement).closest(".gallery-show-all");
+    if (showAll) {
+      for (const fig of document.querySelectorAll<HTMLElement>("#gallery-detail .gallery-video[hidden]")) fig.hidden = false;
+      showAll.remove();
+      return;
+    }
     const img = (e.target as HTMLElement).closest(".gallery-photo img") as HTMLImageElement | null;
     if (!img) return;
     const overlay = document.createElement("div");
