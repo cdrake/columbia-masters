@@ -17,7 +17,8 @@ import {
   type PhotoResponse,
 } from "../../shared/photos";
 import type { GalleryEvent } from "../types";
-import { ApiFailure, photos as api, uploadVideo } from "./api";
+import type { VideoStats } from "../../shared/video-stats";
+import { ApiFailure, photos as api, uploadVideo, videoStats } from "./api";
 import tenant from "virtual:tenant";
 import { field, h } from "./dom";
 
@@ -37,6 +38,8 @@ function courseSelect() {
 let state: PhotoResponse;
 /** Events from the static gallery (public/gallery/index.json), so uploads can join them. */
 let staticEvents: PhotoEventInput[] = [];
+/** Gallery play counts; empty when the VIDEO_STATS database isn't set up. */
+let stats: VideoStats = {};
 
 const ui = {
   meter: h("p", { class: "ph-meter" }),
@@ -91,8 +94,13 @@ function render(select = ui.event.value) {
 function renderExisting() {
   const evt = state.index.events.find((e) => e.slug === ui.event.value);
   const items = [
-    ...(evt?.photos ?? []).map((p) => ({ key: p.key, preview: p.thumb, caption: p.caption })),
-    ...(evt?.videos ?? []).map((v) => ({ key: v.key, preview: v.poster, caption: v.caption ? `▶ ${v.caption}` : "▶ Video" })),
+    ...(evt?.photos ?? []).map((p) => ({ key: p.key, preview: p.thumb, caption: p.caption, views: "" })),
+    ...(evt?.videos ?? []).map((v) => ({
+      key: v.key,
+      preview: v.poster,
+      caption: v.caption ? `▶ ${v.caption}` : "▶ Video",
+      views: stats[v.key] ? `${stats[v.key].plays} plays · ${stats[v.key].completions} watched to the end` : "0 plays",
+    })),
   ];
   ui.existingTitle.textContent = evt ? `Uploaded to ${evt.name} (${items.length})` : "";
   // Only uploaded events are editable; static gallery events live in the repo.
@@ -128,6 +136,7 @@ function renderExisting() {
         { class: "ph-item" },
         h("img", { src: photoUrl(p.preview), alt: p.caption || evt!.name, loading: "lazy" }),
         p.caption ? h("figcaption", {}, p.caption) : null,
+        p.views ? h("p", { class: "ph-views" }, p.views) : null,
         del
       );
     })
@@ -290,13 +299,15 @@ function showError(e: unknown) {
 async function main() {
   const app = document.getElementById("app")!;
   try {
-    const [res, gallery] = await Promise.all([
+    const [res, plays, gallery] = await Promise.all([
       api({ action: "list" }),
+      videoStats().catch((): VideoStats => ({})),
       fetch("/gallery/index.json")
         .then((r) => (r.ok ? r.json() : { events: [] }))
         .catch(() => ({ events: [] })),
     ]);
     state = res;
+    stats = plays;
     staticEvents = (gallery.events ?? []) as GalleryEvent[];
   } catch (e) {
     app.replaceChildren(

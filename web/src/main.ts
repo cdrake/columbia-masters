@@ -1,3 +1,4 @@
+import type { VideoStatEvent } from "../shared/video-stats";
 import { Marked } from "marked";
 import type {
   TeamRecord,
@@ -337,6 +338,31 @@ async function initGallery() {
   renderGalleryNav();
   selectGalleryEvent(galleryEvents[0].slug);
   wireGalleryLightbox();
+  wireVideoStats();
+}
+
+/** Beacons one "play" and one "complete" per uploaded clip per page view (shared/video-stats.ts). */
+function wireVideoStats() {
+  const detail = $<HTMLDivElement>("#gallery-detail");
+  const send = (video: HTMLVideoElement, event: VideoStatEvent) => {
+    const src = video.getAttribute("src") ?? "";
+    if (!tenant.photoBase || !src.startsWith(tenant.photoBase) || video.dataset[event]) return;
+    video.dataset[event] = "1";
+    navigator.sendBeacon("/api/video-stats", JSON.stringify({ key: src.slice(tenant.photoBase.length), event }));
+  };
+  // Media events don't bubble, so listen in the capture phase.
+  detail.addEventListener("play", (e) => send(e.target as HTMLVideoElement, "play"), true);
+  detail.addEventListener(
+    "ended",
+    (e) => {
+      const video = e.target as HTMLVideoElement;
+      let watched = 0;
+      for (let i = 0; i < video.played.length; i++) watched += video.played.end(i) - video.played.start(i);
+      // Seeking to the end also fires "ended"; only count clips mostly played through.
+      if (watched >= 0.9 * video.duration) send(video, "complete");
+    },
+    true
+  );
 }
 
 /** Member uploads from the photo bucket (shared/photos.ts); fetched directly, no Function. */

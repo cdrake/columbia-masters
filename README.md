@@ -301,6 +301,12 @@ done
 
 `movflags=+faststart` moves the index to the front so playback starts before the whole file arrives. At ~8 MB a clip, 100 clips use about 0.8 GB of the shared quota.
 
+### Video Stats
+
+The gallery counts, per clip, how often it is started and how often it is watched to the end (at least 90% actually played, so skipping to the end doesn't count). It sends one `POST /api/video-stats` per event per page view; no cookies or viewer details are stored. `/admin/photos/` shows the counts under each video.
+
+Setup: Storage & Databases → D1 → Create database (for example `club-stats`; one database serves every club). Then in the Pages project → Settings → Bindings, add a D1 binding named `VIDEO_STATS` to it and redeploy. The table is created on first use. Without the binding the beacons are ignored and the admin page shows no counts. D1's free tier (100k writes a day) is plenty.
+
 ## Scraper Documentation
 
 For full scraper usage, data formats, and troubleshooting, see [SCRAPER.md](SCRAPER.md).

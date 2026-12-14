@@ -23,6 +23,8 @@ export interface Env {
   PHOTOS?: R2Bucket;
   /** Optional storage cap in bytes for PHOTOS; defaults to DEFAULT_QUOTA_BYTES. */
   PHOTOS_QUOTA_BYTES?: string;
+  /** Optional D1 database for gallery video play counts (video-stats.ts). */
+  VIDEO_STATS?: import("../_video-stats-db").D1Database;
 }
 
 /** The few R2 binding methods photos.ts uses (avoids a workers-types dependency). */
