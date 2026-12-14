@@ -1,20 +1,23 @@
-// /admin/photos/ — upload meet and practice photos to the gallery. Photos are
-// resized and re-encoded here (which also strips EXIF/GPS) before they go to
-// /api/admin/photos, which stores them in R2 (see shared/photos.ts).
+// /admin/photos/ — upload meet and practice photos and videos to the gallery.
+// Photos are resized and re-encoded here (which also strips EXIF/GPS); videos
+// must already be small MP4 proxies (README) and get a poster frame grabbed
+// here. Both go to /api/admin/photos, which stores them in R2 (shared/photos.ts).
 
 import "../style.css";
 import "./admin.css";
 import "./photos.css";
 import {
   MAX_PHOTO_EDGE,
+  MAX_VIDEO_BYTES,
   photoSlug,
+  POSTER_EDGE,
   THUMB_EDGE,
   type PhotoEventInput,
   type PhotoIndex,
   type PhotoResponse,
 } from "../../shared/photos";
 import type { GalleryEvent } from "../types";
-import { ApiFailure, photos as api } from "./api";
+import { ApiFailure, photos as api, uploadVideo } from "./api";
 import tenant from "virtual:tenant";
 import { field, h } from "./dom";
 
@@ -39,8 +42,8 @@ const ui = {
     h("option", { value: "scm" }, "SCM"),
     h("option", { value: "lcm" }, "LCM")
   ),
-  caption: h("input", { type: "text", maxlength: "200", placeholder: "Optional, applies to every photo in this batch" }),
-  files: h("input", { type: "file", accept: "image/*", multiple: true }),
+  caption: h("input", { type: "text", maxlength: "200", placeholder: "Optional, applies to every file in this batch" }),
+  files: h("input", { type: "file", accept: "image/*,video/mp4", multiple: true }),
   upload: h("button", { class: "adm-primary", type: "submit" }, "Upload"),
   progress: h("ul", { class: "ph-progress" }),
   existing: h("div", { class: "ph-grid" }),
@@ -77,9 +80,13 @@ function render(select = ui.event.value) {
 
 function renderExisting() {
   const evt = state.index.events.find((e) => e.slug === ui.event.value);
-  ui.existingTitle.textContent = evt ? `Uploaded to ${evt.name} (${evt.photos.length})` : "";
+  const items = [
+    ...(evt?.photos ?? []).map((p) => ({ key: p.key, preview: p.thumb, caption: p.caption })),
+    ...(evt?.videos ?? []).map((v) => ({ key: v.key, preview: v.poster, caption: v.caption ? `▶ ${v.caption}` : "▶ Video" })),
+  ];
+  ui.existingTitle.textContent = evt ? `Uploaded to ${evt.name} (${items.length})` : "";
   ui.existing.replaceChildren(
-    ...(evt?.photos ?? []).map((p) => {
+    ...items.map((p) => {
       const del = h("button", { class: "adm-secondary ph-del", type: "button" }, "Delete");
       del.addEventListener("click", async () => {
         // Two-step instead of confirm() so it works the same everywhere.
@@ -101,7 +108,7 @@ function renderExisting() {
       return h(
         "figure",
         { class: "ph-item" },
-        h("img", { src: photoUrl(p.thumb), alt: p.caption || evt!.name, loading: "lazy" }),
+        h("img", { src: photoUrl(p.preview), alt: p.caption || evt!.name, loading: "lazy" }),
         p.caption ? h("figcaption", {}, p.caption) : null,
         del
       );
@@ -120,6 +127,48 @@ async function encode(bitmap: ImageBitmap, maxEdge: number, quality: number): Pr
   return new Promise((resolve, reject) =>
     canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Could not process image"))), "image/jpeg", quality)
   );
+}
+
+function once(el: HTMLElement, event: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    el.addEventListener(event, () => resolve(), { once: true });
+    el.addEventListener("error", () => reject(new Error("Could not read video")), { once: true });
+  });
+}
+
+/** A JPEG of the frame ~1 s in (past GoPro's black first frame), for the gallery poster. */
+async function posterFrame(file: File): Promise<Blob> {
+  const url = URL.createObjectURL(file);
+  const video = document.createElement("video");
+  video.muted = true;
+  video.preload = "auto";
+  try {
+    video.src = url;
+    await once(video, "loadeddata");
+    video.currentTime = Math.min(1, video.duration / 2);
+    await once(video, "seeked");
+    const bitmap = await createImageBitmap(video);
+    const poster = await encode(bitmap, POSTER_EDGE, 0.8);
+    bitmap.close();
+    return poster;
+  } finally {
+    video.removeAttribute("src");
+    URL.revokeObjectURL(url);
+  }
+}
+
+async function sendVideo(file: File, event: PhotoEventInput, row: HTMLElement): Promise<PhotoResponse> {
+  if (file.type !== "video/mp4") throw new Error("videos must be MP4");
+  if (file.size > MAX_VIDEO_BYTES) {
+    throw new Error(`larger than ${MAX_VIDEO_BYTES / 1e6} MB; make a 720p proxy first (README "Gallery Video")`);
+  }
+  const poster = await posterFrame(file);
+  row.textContent = `${file.name}: uploading…`;
+  const form = new FormData();
+  form.append("meta", JSON.stringify({ event, caption: ui.caption.value.trim() || undefined }));
+  form.append("video", file);
+  form.append("poster", poster, "poster.jpg");
+  return uploadVideo(form);
 }
 
 function toBase64(blob: Blob): Promise<string> {
@@ -153,7 +202,7 @@ async function uploadAll(e: Event) {
   const event = selectedEvent();
   if (typeof event === "string") return showError(new Error(event));
   const files = [...(ui.files.files ?? [])];
-  if (!files.length) return showError(new Error("Choose one or more photos."));
+  if (!files.length) return showError(new Error("Choose one or more photos or videos."));
 
   ui.upload.disabled = true;
   ui.progress.replaceChildren();
@@ -161,6 +210,12 @@ async function uploadAll(e: Event) {
     const row = h("li", {}, `${file.name}: preparing…`);
     ui.progress.append(row);
     try {
+      if (file.type.startsWith("video/")) {
+        state = await sendVideo(file, event, row);
+        row.textContent = `${file.name}: done`;
+        row.className = "ph-ok";
+        continue;
+      }
       const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
       const [photo, thumb] = await Promise.all([encode(bitmap, MAX_PHOTO_EDGE, 0.82), encode(bitmap, THUMB_EDGE, 0.75)]);
       bitmap.close();
@@ -175,7 +230,8 @@ async function uploadAll(e: Event) {
       row.textContent = `${file.name}: done`;
       row.className = "ph-ok";
     } catch (err) {
-      row.textContent = `${file.name}: ${err instanceof ApiFailure ? err.message : "couldn't read this image"}`;
+      const reason = err instanceof ApiFailure ? err.message : file.type.startsWith("video/") ? String((err as Error).message) : "couldn't read this image";
+      row.textContent = `${file.name}: ${reason}`;
       row.className = "ph-fail";
       if (err instanceof ApiFailure && (err.status === 401 || err.status === 507 || err.status === 503)) break;
     }
@@ -230,15 +286,15 @@ async function main() {
       h(
         "form",
         { class: "ph-card", onsubmit: uploadAll },
-        h("h1", {}, "Add photos to the gallery"),
+        h("h1", {}, "Add photos and videos to the gallery"),
         ui.meter,
         field("Event", ui.event),
         ui.newFields,
         field("Caption", ui.caption),
         field(
-          "Photos",
+          "Photos or videos",
           ui.files,
-          `Photos are resized to ${MAX_PHOTO_EDGE}px and location data is removed before upload.`
+          `Photos are resized to ${MAX_PHOTO_EDGE}px and location data is removed before upload. Videos must be MP4s under ${MAX_VIDEO_BYTES / 1e6} MB.`
         ),
         h("div", { class: "adm-actions" }, ui.upload),
         ui.progress

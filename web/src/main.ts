@@ -330,7 +330,7 @@ async function initGallery() {
   } catch {
     galleryEvents = [];
   }
-  galleryEvents = mergeUploads(galleryEvents, await fetchUploads()).filter((e) => e.photos.length > 0);
+  galleryEvents = mergeUploads(galleryEvents, await fetchUploads()).filter((e) => e.photos.length || e.videos?.length);
   if (!galleryEvents.length) return;
 
   $<HTMLElement>("#gallery").hidden = false;
@@ -360,9 +360,18 @@ function mergeUploads(events: GalleryEvent[], uploads: PhotoIndex | null): Galle
       src: tenant.photoBase + p.key,
       thumb: tenant.photoBase + p.thumb,
     }));
+    const videos = (u.videos ?? []).map((v) => ({
+      src: tenant.photoBase + v.key,
+      poster: tenant.photoBase + v.poster,
+      caption: v.caption,
+    }));
     const existing = merged.find((e) => e.slug === u.slug);
-    if (existing) existing.photos.push(...photos);
-    else merged.push({ slug: u.slug, name: u.name, date: u.date, description: "", type: u.type, course: u.course, photos });
+    if (existing) {
+      existing.photos.push(...photos);
+      existing.videos = [...(existing.videos ?? []), ...videos];
+    } else {
+      merged.push({ slug: u.slug, name: u.name, date: u.date, description: "", type: u.type, course: u.course, photos, videos });
+    }
   }
   // Newest first; undated events (e.g. "Miscellaneous") last.
   return merged.sort((a, b) => (b.date || "0").localeCompare(a.date || "0"));
@@ -407,8 +416,18 @@ function selectGalleryEvent(slug: string) {
     ? d.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })
     : "";
 
-  const photosHtml = evt.photos.length
-    ? evt.photos
+  const videos = evt.videos ?? [];
+  // preload="none": nothing downloads until someone presses play.
+  const videosHtml = videos
+    .map(
+      (v) => `<figure class="gallery-photo gallery-video">
+          <video controls playsinline preload="none" poster="${esc(v.poster)}" src="${esc(v.src)}" aria-label="${esc(v.caption || evt.name)}"></video>
+          ${v.caption ? `<figcaption>${esc(v.caption)}</figcaption>` : ""}
+        </figure>`
+    )
+    .join("");
+  const photosHtml = evt.photos.length || videos.length
+    ? videosHtml + evt.photos
         .map(
           (p) => `<figure class="gallery-photo">
           <img src="${esc(p.thumb ?? p.src ?? base + p.file)}" data-full="${esc(p.src ?? base + p.file)}" alt="${esc(p.caption || evt.name)}" loading="lazy" />
@@ -455,7 +474,7 @@ function selectGalleryEvent(slug: string) {
       </div>
     </div>
     ${evt.description ? `<p class="gallery-description">${md(evt.description)}</p>` : ""}
-    <div class="gallery-photos ${evt.photos.length === 1 ? "gallery-photos-single" : ""}">${photosHtml}</div>
+    <div class="gallery-photos ${evt.photos.length + videos.length === 1 ? "gallery-photos-single" : ""}">${photosHtml}</div>
     ${recordsHtml}
   `;
 }

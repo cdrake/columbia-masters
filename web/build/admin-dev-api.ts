@@ -19,7 +19,7 @@ import {
   type PublishResult,
 } from "../shared/publish";
 import { siteFileContent, sitePath, type SiteSettings } from "../shared/site";
-import { DEFAULT_QUOTA_BYTES, emptyIndex, handlePhotoRequest, type PhotoIndex, type PhotoStore } from "../shared/photos";
+import { DEFAULT_QUOTA_BYTES, emptyIndex, handlePhotoRequest, handleVideoUpload, type PhotoIndex, type PhotoStore } from "../shared/photos";
 
 /** Dev stand-in for the R2 bucket: web/.dev-photos/ (gitignored), served at DEV_PHOTO_BASE. */
 export const DEV_PHOTO_BASE = "/dev-photos/";
@@ -41,7 +41,7 @@ function diskPhotoStore(root: string): PhotoStore {
       fs.writeFileSync(f, JSON.stringify(index));
       return true;
     },
-    async putJpeg(key, bytes) {
+    async putFile(key, bytes) {
       fs.mkdirSync(path.dirname(file(key)), { recursive: true });
       fs.writeFileSync(file(key), bytes);
     },
@@ -111,6 +111,19 @@ export function adminDevApi(webRoot: string, tenant: string): Connect.NextHandle
         return send(res, 200, state);
       }
 
+      if (url === "/api/admin/photos" && req.method === "POST" && req.headers["content-type"]?.startsWith("multipart/form-data")) {
+        // Let undici parse the multipart body, as workerd does in production.
+        const chunks: Buffer[] = [];
+        for await (const c of req) chunks.push(c as Buffer);
+        const form = await new Request("http://dev", {
+          method: "POST",
+          headers: { "Content-Type": req.headers["content-type"] },
+          body: Buffer.concat(chunks),
+        }).formData();
+        const { status, body: out } = await handleVideoUpload(diskPhotoStore(photoRoot), tenant, form, DEFAULT_QUOTA_BYTES);
+        return send(res, status, out);
+      }
+
       if (url === "/api/admin/photos" && req.method === "POST") {
         const body = JSON.parse(await readBody(req));
         const { status, body: out } = await handlePhotoRequest(diskPhotoStore(photoRoot), tenant, body, DEFAULT_QUOTA_BYTES);
@@ -121,8 +134,20 @@ export function adminDevApi(webRoot: string, tenant: string): Connect.NextHandle
         const rel = decodeURIComponent(url.slice(DEV_PHOTO_BASE.length));
         const f = path.resolve(photoRoot, rel);
         if (!f.startsWith(photoRoot + path.sep) || !fs.existsSync(f)) return send(res, 404, { error: "Not found" });
-        res.setHeader("Content-Type", f.endsWith(".json") ? "application/json" : "image/jpeg");
+        const type = f.endsWith(".json") ? "application/json" : f.endsWith(".mp4") ? "video/mp4" : "image/jpeg";
+        res.setHeader("Content-Type", type);
         res.setHeader("Cache-Control", "no-cache");
+        // Browsers can only seek in a video when the server answers Range requests, as R2 does.
+        const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? "");
+        if (range) {
+          const size = fs.statSync(f).size;
+          const start = Number(range[1]);
+          const end = range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+          res.statusCode = 206;
+          res.setHeader("Content-Range", `bytes ${start}-${end}/${size}`);
+          res.setHeader("Accept-Ranges", "bytes");
+          return fs.createReadStream(f, { start, end }).pipe(res);
+        }
         return res.end(fs.readFileSync(f));
       }
 

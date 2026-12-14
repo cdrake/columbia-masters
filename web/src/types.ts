@@ -45,6 +45,8 @@ export interface GalleryEvent {
   course: string;
   /** Static photos use `file` (under gallery/<slug>/); member uploads carry full URLs. */
   photos: { file: string; caption: string; src?: string; thumb?: string }[];
+  /** Member-uploaded videos (full URLs into the photo bucket). */
+  videos?: { src: string; poster: string; caption: string }[];
 }
 
 export interface TeamRecord {
