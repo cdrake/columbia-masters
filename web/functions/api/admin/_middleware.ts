@@ -19,7 +19,11 @@ export const onRequest: AdminFunction = async ({ request, env, data, next }) => 
     // Cross-site request protection on top of Access' cookie.
     const origin = request.headers.get("Origin");
     if (origin && origin !== new URL(request.url).origin) return fail(403, "Cross-origin request refused.");
-    if (!request.headers.get("Content-Type")?.startsWith("application/json")) {
+    const type = request.headers.get("Content-Type") ?? "";
+    // Multipart is a form-postable type, so video uploads also need a same-origin Origin header.
+    const videoUpload =
+      type.startsWith("multipart/form-data") && !!origin && new URL(request.url).pathname === "/api/admin/photos";
+    if (!type.startsWith("application/json") && !videoUpload) {
       return fail(415, "Expected a JSON request.");
     }
   }
