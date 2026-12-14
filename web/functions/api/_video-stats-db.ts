@@ -5,7 +5,7 @@ import type { VideoStats } from "../../shared/video-stats";
 /** The few D1 binding methods used here (avoids a workers-types dependency). */
 interface D1Statement {
   bind(...values: unknown[]): D1Statement;
-  run(): Promise<unknown>;
+  run(): Promise<{ meta: { changes: number } }>;
   all<T>(): Promise<{ results: T[] }>;
 }
 export interface D1Database {
@@ -22,6 +22,7 @@ async function ensureTable(db: D1Database) {
       "CREATE TABLE IF NOT EXISTS video_stats (key TEXT PRIMARY KEY, plays INTEGER NOT NULL DEFAULT 0, completions INTEGER NOT NULL DEFAULT 0)"
     )
     .run();
+  await db.prepare("CREATE TABLE IF NOT EXISTS video_rank (tenant TEXT PRIMARY KEY, ranked_at INTEGER NOT NULL)").run();
   tableReady = true;
 }
 
@@ -43,4 +44,23 @@ export async function readStats(db: D1Database, tenant: string): Promise<VideoSt
     .bind(`${tenant}/%`)
     .all<{ key: string; plays: number; completions: number }>();
   return Object.fromEntries(results.map(({ key, plays, completions }) => [key, { plays, completions }]));
+}
+
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** True for exactly one caller per tenant per week: the upsert only changes a row a week old. */
+export async function claimWeeklyRank(db: D1Database, tenant: string, now = Date.now()): Promise<boolean> {
+  await ensureTable(db);
+  const { meta } = await db
+    .prepare(
+      "INSERT INTO video_rank (tenant, ranked_at) VALUES (?1, ?2) ON CONFLICT(tenant) DO UPDATE SET ranked_at = excluded.ranked_at WHERE ranked_at <= ?3"
+    )
+    .bind(tenant, now, now - WEEK_MS)
+    .run();
+  return meta.changes > 0;
+}
+
+/** Give the week back when the ranking failed, so the next play retries it. */
+export async function releaseWeeklyRank(db: D1Database, tenant: string) {
+  await db.prepare("UPDATE video_rank SET ranked_at = 0 WHERE tenant = ?1").bind(tenant).run();
 }
