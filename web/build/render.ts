@@ -312,10 +312,39 @@ export function footerSocials(t: Tenant): string {
     .join("\n              ");
 }
 
+/* Club Assistant: on when tenant.json has clubAssistantId. Markers sit at line ends, so off is byte-identical. */
+const clubAssistant = (t: Tenant): { registration: string; login: string } | undefined => {
+  const id = t.config.clubAssistantId;
+  const urls = t.config.clubAssistantUrls;
+  return id ? {
+    registration: urls?.registration ?? `https://www.clubassistant.com/club/online_registration.cfm?c=${id}`,
+    // The login page prefills the club name from c=.
+    login: urls?.login ?? `https://www.clubassistant.com/clubs/?c=${id}`,
+  } : undefined;
+};
+
+export function heroJoin(t: Tenant): string {
+  if (!clubAssistant(t)) return "";
+  return `\n        <p id="hero-join" class="hero-join">Register and renew online through Club Assistant, which also handles your required US Masters Swimming membership. New members and returning swimmers both start here.</p>`;
+}
+
+export function heroCta(t: Tenant): string {
+  const ca = clubAssistant(t);
+  if (!ca) return "";
+  return `\n          <a href="${esc(ca.registration)}" class="btn btn-primary" target="_blank" rel="noopener">Register with Club Assistant</a>`;
+}
+
 /** Optional club document links (e.g. bylaws PDF) appended to the footer Resources list. */
 export function footerResources(t: Tenant): string {
   const store = t.config.teamStore;
+  const ca = clubAssistant(t);
   return [
+    ...(ca
+      ? [
+          `<li><a href="${esc(ca.registration)}" target="_blank" rel="noopener">Register / Membership</a></li>`,
+          `<li><a href="${esc(ca.login)}" target="_blank" rel="noopener">Member Login</a></li>`,
+        ]
+      : []),
     ...(t.config.documents ?? []).map((d) => `<li><a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.label)}</a></li>`),
     ...(store ? [`<li>${teamStoreForm(store)}</li>`] : []),
   ].join("\n              ");
@@ -472,6 +501,7 @@ export function siteManifest(t: Tenant): SiteManifest {
       ...(c.teamStore
         ? { teamStore: { url: c.teamStore.url ?? c.teamStore.action, login: Object.values(c.teamStore.fields).join(" / ") } }
         : {}),
+      ...(clubAssistant(t) ? { clubAssistant: clubAssistant(t) } : {}),
     },
     timeZone: timeZone(t),
     sheetUrls: sheetUrls(c),

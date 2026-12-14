@@ -1,0 +1,38 @@
+{
+  "slug": "_template",
+  "teamCode": "DEMO",
+  "lmscId": "00",
+  "lmscName": "Your LMSC",
+  "name": "Example Masters Swim Club",
+  "shortName": "EXAMPLE",
+  "domain": "https://example.org",
+  "description": "A US Masters Swimming club. Replace this with your club's own description (used for SEO and the page meta).",
+  "hero": {
+    "sub": "Your Club — Your City, Your State",
+    "tagline": "A US Masters Swimming club. Replace this tagline."
+  },
+  "pool": "Your Pool / Facility",
+  "address": {
+    "street": "123 Main St",
+    "city": "Your City",
+    "region": "SC",
+    "postalCode": "00000"
+  },
+  "scheduleNote": "Optional note shown under the practice schedule. Replace or clear.",
+  "colors": {},
+  "socials": [
+    { "label": "USMS Club Page", "url": "https://www.usms.org/clubs" }
+  ],
+  "sheet": {
+    "publishedId": "REPLACE_WITH_YOUR_PUBLISHED_SHEET_ID",
+    "gids": {
+      "events": 0,
+      "schedule": 0,
+      "board": 0,
+      "content": 0
+    }
+  },
+  "records": {
+    "startYear": 2015
+  }
+}

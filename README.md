@@ -21,6 +21,11 @@ pip install hatch
 hatch shell
 ```
 
+## Adding a Club
+
+Follow [ONBOARDING.md](ONBOARDING.md). `tenants/_template/` is a minimal club with every
+optional feature off; `TENANT=_template npm run build` checks that a plain club still builds.
+
 ## Keeping Data Up to Date
 
 After clubs compete, refresh everything in one shot:
@@ -56,6 +61,53 @@ The Google Sheet has four tabs, plus two optional ones for FAQs and sample worko
 | **Content** | Hero text, about section, alerts, and other copy |
 | **FAQ** *(optional)* | Frequently asked questions, shown as an expandable list |
 | **Workouts** *(optional)* | Sample practices shown on the `/workouts/` page |
+
+### Enabling Club Assistant
+
+[Club Assistant](https://www.clubassistant.com/) is the registration and membership
+system many USMS clubs use. The integration is optional and off by default. When it is
+on, the site links swimmers to the club's own Club Assistant pages to join, renew and
+sign in. It is links only: no Club Assistant scripts, no API calls and no member data
+pass through the site.
+
+**Turn it on:** add the club's Club Assistant ID to `tenants/<slug>/tenant.json` and
+rebuild (or push; Cloudflare Pages rebuilds):
+
+```json
+"clubAssistantId": "2735"
+```
+
+**Find the ID:** open the club's online registration page in Club Assistant and copy
+the `c=` number from its URL. Check that the page shows your club's name. A `c=` from a
+meet link belongs to the club hosting that meet, which may not be yours.
+
+**Turn it off:** delete the `clubAssistantId` line (and `clubAssistantUrls`, if
+present) and rebuild. The site then renders exactly as it does without the
+integration.
+
+**What renders where (only while the ID is set):**
+
+| Where | What | Links to |
+|-------|------|----------|
+| Hero, under the tagline | A short invite to register or renew, noting it covers USMS membership | — |
+| Hero buttons (first) | **Register with Club Assistant** | `https://www.clubassistant.com/club/online_registration.cfm?c=<id>` |
+| Footer → Resources | **Register / Membership** | same registration page |
+| Footer → Resources | **Member Login** | `https://www.clubassistant.com/clubs/?c=<id>` (sign-in with the club prefilled) |
+| AI agents | Both links under "Links" in `/llms.txt`, and as `club.clubAssistant` `{registration, login}` in `/api/content` and `data/site.json` | same two pages |
+
+**Custom URLs (rarely needed):** if a club's pages live elsewhere, override either
+link. Overrides apply only while `clubAssistantId` is set, and must be https:
+
+```json
+"clubAssistantId": "2735",
+"clubAssistantUrls": {
+  "registration": "https://www.clubassistant.com/club/...",
+  "login": "https://www.clubassistant.com/clubs/..."
+}
+```
+
+The build rejects a non-numeric ID or a non-https override, so a typo fails the
+deploy instead of publishing a broken link.
 
 ### Adding the FAQ Tab
 

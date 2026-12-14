@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { EVENT_STORE_BUTTON, teamStoreForm, validateTeamStore, type TeamStore } from "../shared/team-store.ts";
-import { buildContent, llmsTxt, type EventRow, type SiteManifest } from "../shared/content.ts";
+import { buildContent, llmsTxt, type ClubInfo, type EventRow, type SiteManifest } from "../shared/content.ts";
 
 const store: TeamStore = {
   label: "Team Store",
@@ -36,11 +36,12 @@ test("teamStoreForm is an escaped POST form", () => {
 });
 
 const ev = (url: string): EventRow => ({ date: "2099-01-01", endDate: "", title: "Suit sale", location: "", notes: "", url });
-const manifest = (teamStore?: { url: string; login: string }): SiteManifest => ({
+const manifest = (teamStore?: { url: string; login: string }, extra: Partial<ClubInfo> = {}): SiteManifest => ({
   club: {
     name: "C", shortName: "C", teamCode: "C", lmsc: "SC", description: "d", website: "https://c.org", pool: "",
     address: { street: "", city: "", region: "", postalCode: "" }, socials: [], documents: [],
     ...(teamStore ? { teamStore } : {}),
+    ...extra,
   },
   timeZone: "America/New_York", sheetUrls: {}, about: [], scheduleNote: "", coaches: [], pages: [],
   fallback: { schedule: [], events: [], board: [], faq: [], content: {} },
@@ -60,4 +61,22 @@ test('"team-store" without a store gets no link; plain urls unchanged', () => {
   const c = content(m, [ev("team-store"), ev("https://x.org/meet")]);
   assert.deepEqual(c.events.map((e) => e.url), ["", "https://x.org/meet"]);
   assert.doesNotMatch(llmsTxt(m, c), /Team store|## Links/);
+});
+
+test("Club Assistant links reach llms.txt and /api/content only when set", () => {
+  const clubAssistant = {
+    registration: "https://www.clubassistant.com/club/online_registration.cfm?c=2735",
+    login: "https://www.clubassistant.com/clubs/?c=2735",
+  };
+  const on = manifest(undefined, { clubAssistant });
+  const onContent = content(on, []);
+  assert.deepEqual(onContent.club.clubAssistant, clubAssistant);
+  const txt = llmsTxt(on, onContent);
+  assert.ok(txt.includes(`- [Join or renew membership (Club Assistant)](${clubAssistant.registration})`));
+  assert.ok(txt.includes(`- [Member login (Club Assistant)](${clubAssistant.login})`));
+
+  const off = manifest();
+  const offContent = content(off, []);
+  assert.equal("clubAssistant" in offContent.club, false);
+  assert.doesNotMatch(llmsTxt(off, offContent), /Club Assistant|## Links/);
 });
