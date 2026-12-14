@@ -23,8 +23,8 @@ hatch shell
 
 ## Adding a Club
 
-To onboard a new club, copy the `tenants/_template/` scaffold and fill it in. See
-[docs/onboarding-a-club.md](docs/onboarding-a-club.md) for the step-by-step.
+Follow [ONBOARDING.md](ONBOARDING.md). `tenants/_template/` is a minimal club with every
+optional feature off; `TENANT=_template npm run build` checks that a plain club still builds.
 
 ## Keeping Data Up to Date
 
@@ -64,25 +64,38 @@ The Google Sheet has four tabs, plus two optional ones for FAQs and sample worko
 
 ### Enabling Club Assistant
 
-Club Assistant (registration / membership) is opt-in per club. Turn it on by adding
-the club's Club Assistant ID to `tenants/<slug>/tenant.json`; turn it off by removing it:
+[Club Assistant](https://www.clubassistant.com/) is the registration and membership
+system many USMS clubs use. The integration is optional and off by default. When it is
+on, the site links swimmers to the club's own Club Assistant pages to join, renew and
+sign in. It is links only: no Club Assistant scripts, no API calls and no member data
+pass through the site.
+
+**Turn it on:** add the club's Club Assistant ID to `tenants/<slug>/tenant.json` and
+rebuild (or push; Cloudflare Pages rebuilds):
 
 ```json
 "clubAssistantId": "2735"
 ```
 
-The ID is the `c=` value in the club's own Club Assistant links (open your online
-registration page and copy it from the URL). A meet link's `c=` is the host club's,
-not necessarily yours. When set, the hero shows an invite line and a **Register with
-Club Assistant** button (`online_registration.cfm?c=<id>`), and the footer gets
-**Register / Membership** and **Member Login** (`/clubs/?c=<id>`) links. Without it
-the site renders none of these.
+**Find the ID:** open the club's online registration page in Club Assistant and copy
+the `c=` number from its URL. Check that the page shows your club's name. A `c=` from a
+meet link belongs to the club hosting that meet, which may not be yours.
 
-To turn it off, delete the `clubAssistantId` line (and `clubAssistantUrls`, if any)
-and rebuild.
+**Turn it off:** delete the `clubAssistantId` line (and `clubAssistantUrls`, if
+present) and rebuild. The site then renders exactly as it does without the
+integration.
 
-If a club's Club Assistant pages live at different URLs, override either link (only
-used while `clubAssistantId` is set):
+**What renders where (only while the ID is set):**
+
+| Where | What | Links to |
+|-------|------|----------|
+| Hero, under the tagline | A short invite to register or renew, noting it covers USMS membership | — |
+| Hero buttons (first) | **Register with Club Assistant** | `https://www.clubassistant.com/club/online_registration.cfm?c=<id>` |
+| Footer → Resources | **Register / Membership** | same registration page |
+| Footer → Resources | **Member Login** | `https://www.clubassistant.com/clubs/?c=<id>` (sign-in with the club prefilled) |
+
+**Custom URLs (rarely needed):** if a club's pages live elsewhere, override either
+link. Overrides apply only while `clubAssistantId` is set, and must be https:
 
 ```json
 "clubAssistantId": "2735",
@@ -91,6 +104,9 @@ used while `clubAssistantId` is set):
   "login": "https://www.clubassistant.com/clubs/..."
 }
 ```
+
+The build rejects a non-numeric ID or a non-https override, so a typo fails the
+deploy instead of publishing a broken link.
 
 ### Adding the FAQ Tab
 

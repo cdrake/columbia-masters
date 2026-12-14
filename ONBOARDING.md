@@ -15,6 +15,7 @@ Throughout, `<slug>` is the club's lowercase team code, for example `colm`. It i
 - [ ] **Branding:** a logo or icon for the favicons, if the club has one.
 - [ ] **Editors:** the email address of each person who will edit the site. Keep the list short: see [Free-tier limits](#free-tier-limits).
 - [ ] **Records:** the first year the club's records should go back to (`records.startYear`).
+- [ ] **Club Assistant (optional):** if the club registers members through Club Assistant, its club ID: the `c=` number in its online registration URL. See README "Enabling Club Assistant".
 
 ## 1. Google Sheet (club content)
 
@@ -37,6 +38,7 @@ Throughout, `<slug>` is the club's lowercase team code, for example `colm`. It i
   - `records.startYear`
   - `colors`: leave this as `{}` to use the theme default.
   - Optional `teamStore` if the club has a vendor team store login (see README "Team Store Button").
+  - `clubAssistantId`: the copy has COLM's (`2735`). Set it to the new club's ID, or delete the line if the club doesn't use Club Assistant (see README "Enabling Club Assistant").
 - [ ] Rewrite the content:
   - `content/about.md`
   - `content/coaches/*.md` (frontmatter: `name`, `photo`)
@@ -112,6 +114,7 @@ In the Pages project → Settings → **Variables and secrets** (Production). Th
 - [ ] Logged out, `https://<slug>.swimclubs.org/admin/` redirects to `swimclubs.cloudflareaccess.com`.
 - [ ] Signed in as an editor, `/admin/` shows "Everything is published". If it says "site editor isn't set up", a variable from step 5 is missing.
 - [ ] Records show on the site, and the Sheet tabs populate.
+- [ ] If Club Assistant is on: **Register with Club Assistant** and the footer **Member Login** open pages showing this club's name.
 - [ ] `https://<slug>.swimclubs.org/llms.txt` shows the club's current schedule, and `/api/content?section=schedule` returns `"source":"sheet"`.
 - [ ] Send the editors the URL `https://<slug>.swimclubs.org/admin/` and the README section "Editing the Site".
 
