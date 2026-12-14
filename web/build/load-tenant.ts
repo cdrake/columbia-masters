@@ -58,6 +58,8 @@ export interface TenantConfig {
   swimmerAliases?: Record<string, string>;
   /** Optional vendor team store, logged into by a POST form (footer + "team-store" events). */
   teamStore?: TeamStore;
+  /** Club Assistant club ID (the c= in its URLs). Present = registration + member-login links on. */
+  clubAssistantId?: string;
 }
 
 export interface Coach {
@@ -190,6 +192,10 @@ export function loadTenant(webRoot: string, slug: string): Tenant {
     const errs = validateTeamStore(config.teamStore);
     req(!errs.length, `tenant.json ${errs.join("; ")}`);
   }
+  req(
+    config.clubAssistantId === undefined || /^\d+$/.test(config.clubAssistantId),
+    `tenant.json clubAssistantId must be a numeric string, e.g. "2735"`
+  );
   // "faq" is an optional sheet tab — tenants that haven't added it yet simply omit the gid.
 
   const contentDir = path.join(dir, "content");

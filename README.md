@@ -21,6 +21,11 @@ pip install hatch
 hatch shell
 ```
 
+## Adding a Club
+
+To onboard a new club, copy the `tenants/_template/` scaffold and fill it in. See
+[docs/onboarding-a-club.md](docs/onboarding-a-club.md) for the step-by-step.
+
 ## Keeping Data Up to Date
 
 After clubs compete, refresh everything in one shot:
@@ -56,6 +61,22 @@ The Google Sheet has four tabs, plus two optional ones for FAQs and sample worko
 | **Content** | Hero text, about section, alerts, and other copy |
 | **FAQ** *(optional)* | Frequently asked questions, shown as an expandable list |
 | **Workouts** *(optional)* | Sample practices shown on the `/workouts/` page |
+
+### Enabling Club Assistant
+
+Club Assistant (registration / membership) is opt-in per club. Turn it on by adding
+the club's Club Assistant ID to `tenants/<slug>/tenant.json`; turn it off by removing it:
+
+```json
+"clubAssistantId": "2735"
+```
+
+The ID is the `c=` value in the club's own Club Assistant links (open your online
+registration page and copy it from the URL). A meet link's `c=` is the host club's,
+not necessarily yours. When set, the hero shows an invite line and a **Register with
+Club Assistant** button (`online_registration.cfm?c=<id>`), and the footer gets
+**Register / Membership** and **Member Login** (`/clubs/?c=<id>`) links. Without it
+the site renders none of these.
 
 ### Adding the FAQ Tab
 

@@ -136,6 +136,14 @@ body {
   margin-bottom: 2rem;
 }
 
+/* Club Assistant invite (only rendered when enabled) */
+.hero-join {
+  max-width: 600px;
+  margin: 0 auto 2rem;
+  opacity: 0.9;
+  line-height: 1.5;
+}
+
 .hero-actions {
   display: flex;
   gap: 1rem;
