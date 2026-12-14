@@ -9,6 +9,7 @@
   "name": "Columbia Masters Swim Team",
   "shortName": "COLM",
   "domain": "https://www.columbiamastersswim.org",
+  "photos": { "baseUrl": "https://media.columbiamastersswim.org/" },
   "description": "The Columbia Bills (COLM) are a US Masters Swimming club based at the Charles R. Drew Wellness Center in Columbia, South Carolina. Practices for all levels.",
   "hero": {
     "sub": "The Columbia Bills — Columbia, South Carolina",
