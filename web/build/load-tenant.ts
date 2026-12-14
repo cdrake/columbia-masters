@@ -60,6 +60,8 @@ export interface TenantConfig {
   teamStore?: TeamStore;
   /** Club Assistant club ID (the c= in its URLs). Present = registration + member-login links on. */
   clubAssistantId?: string;
+  /** Optional overrides for the URLs derived from clubAssistantId. Ignored without it. */
+  clubAssistantUrls?: { registration?: string; login?: string };
 }
 
 export interface Coach {
@@ -195,6 +197,15 @@ export function loadTenant(webRoot: string, slug: string): Tenant {
   req(
     config.clubAssistantId === undefined || /^\d+$/.test(config.clubAssistantId),
     `tenant.json clubAssistantId must be a numeric string, e.g. "2735"`
+  );
+  const caUrls = config.clubAssistantUrls;
+  req(
+    caUrls === undefined ||
+      (typeof caUrls === "object" && caUrls !== null && !Array.isArray(caUrls) &&
+        Object.entries(caUrls).every(
+          ([k, v]) => (k === "registration" || k === "login") && typeof v === "string" && /^https:\/\/\S+$/.test(v)
+        )),
+    `tenant.json clubAssistantUrls may only set "registration" / "login" to https URLs`
   );
   // "faq" is an optional sheet tab — tenants that haven't added it yet simply omit the gid.
 

@@ -42,7 +42,7 @@ Optional blocks (leave them out entirely if not used):
 
 - `colors` — `:root` CSS variable overrides (e.g. `{ "navy": "#102a43" }`).
 - `documents[]` — footer "Resources" links such as a bylaws PDF (`{ "label", "url" }`).
-- `clubAssistantId` — turns on Club Assistant registration / member-login links. See
+- `clubAssistantId` (+ optional `clubAssistantUrls`) — turns on Club Assistant registration / member-login links. See
   [README → "Enabling Club Assistant"](../README.md#enabling-club-assistant).
 - `sheet.gids.faq` / `sheet.gids.workouts` — optional Sheet tabs. See
   [README → "Adding the FAQ Tab" / "Adding the Workouts Tab"](../README.md#adding-the-faq-tab).

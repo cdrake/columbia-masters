@@ -78,6 +78,20 @@ Club Assistant** button (`online_registration.cfm?c=<id>`), and the footer gets
 **Register / Membership** and **Member Login** (`/clubs/?c=<id>`) links. Without it
 the site renders none of these.
 
+To turn it off, delete the `clubAssistantId` line (and `clubAssistantUrls`, if any)
+and rebuild.
+
+If a club's Club Assistant pages live at different URLs, override either link (only
+used while `clubAssistantId` is set):
+
+```json
+"clubAssistantId": "2735",
+"clubAssistantUrls": {
+  "registration": "https://www.clubassistant.com/club/...",
+  "login": "https://www.clubassistant.com/clubs/..."
+}
+```
+
 ### Adding the FAQ Tab
 
 The FAQ section reads from an optional Sheet tab. Until a club adds one, the site shows the static fallback in `tenants/<slug>/content/fallback/faq.json` instead. To wire up the live Sheet version:

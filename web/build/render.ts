@@ -315,10 +315,11 @@ export function footerSocials(t: Tenant): string {
 /* Club Assistant: on when tenant.json has clubAssistantId. Markers sit at line ends, so off is byte-identical. */
 const clubAssistant = (t: Tenant) => {
   const id = t.config.clubAssistantId;
+  const urls = t.config.clubAssistantUrls;
   return id && {
-    register: `https://www.clubassistant.com/club/online_registration.cfm?c=${id}`,
+    register: urls?.registration ?? `https://www.clubassistant.com/club/online_registration.cfm?c=${id}`,
     // The login page prefills the club name from c=.
-    login: `https://www.clubassistant.com/clubs/?c=${id}`,
+    login: urls?.login ?? `https://www.clubassistant.com/clubs/?c=${id}`,
   };
 };
 
