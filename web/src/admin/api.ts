@@ -1,4 +1,5 @@
 import type { PhotoRequest, PhotoResponse } from "../../shared/photos";
+import type { VideoStats } from "../../shared/video-stats";
 import type { AdminState, ApiError, PublishRequest, PublishResult } from "../../shared/publish";
 
 export class ApiFailure extends Error {
@@ -32,6 +33,8 @@ async function call<T>(url: string, init?: RequestInit): Promise<T> {
   if (!res.ok) throw new ApiFailure(res.status, body as ApiError);
   return body as T;
 }
+
+export const videoStats = () => call<VideoStats>("/api/admin/video-stats", { cache: "no-store" });
 
 export const loadState = () => call<AdminState>("/api/admin/state", { cache: "no-store" });
 

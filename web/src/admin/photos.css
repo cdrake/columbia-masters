@@ -101,3 +101,9 @@
 .ph-edit {
   margin-bottom: 1rem;
 }
+
+.ph-views {
+  margin: 0.25rem 0;
+  font-size: 0.75rem;
+  color: #555;
+}

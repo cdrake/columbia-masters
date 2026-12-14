@@ -19,10 +19,14 @@ import {
   type PublishResult,
 } from "../shared/publish";
 import { siteFileContent, sitePath, type SiteSettings } from "../shared/site";
+import { parseBeacon, type VideoStats } from "../shared/video-stats";
 import { DEFAULT_QUOTA_BYTES, emptyIndex, handlePhotoRequest, handleVideoUpload, type PhotoIndex, type PhotoStore } from "../shared/photos";
 
 /** Dev stand-in for the R2 bucket: web/.dev-photos/ (gitignored), served at DEV_PHOTO_BASE. */
 export const DEV_PHOTO_BASE = "/dev-photos/";
+
+/** Dev video play counts; reset when the dev server restarts. */
+const devVideoStats: VideoStats = {};
 
 function diskPhotoStore(root: string): PhotoStore {
   const file = (key: string) => path.join(root, ...key.split("/"));
@@ -110,6 +114,19 @@ export function adminDevApi(webRoot: string, tenant: string): Connect.NextHandle
         };
         return send(res, 200, state);
       }
+
+      if (url === "/api/video-stats" && req.method === "POST") {
+        const beacon = parseBeacon(tenant, JSON.parse(await readBody(req)));
+        if (beacon) {
+          const s = (devVideoStats[beacon.key] ??= { plays: 0, completions: 0 });
+          if (beacon.event === "play") s.plays++;
+          else s.completions++;
+        }
+        res.statusCode = 204;
+        return res.end();
+      }
+
+      if (url === "/api/admin/video-stats" && req.method === "GET") return send(res, 200, devVideoStats);
 
       if (url === "/api/admin/photos" && req.method === "POST" && req.headers["content-type"]?.startsWith("multipart/form-data")) {
         // Let undici parse the multipart body, as workerd does in production.
