@@ -93,6 +93,7 @@ integration.
 | Hero buttons (first) | **Register with Club Assistant** | `https://www.clubassistant.com/club/online_registration.cfm?c=<id>` |
 | Footer → Resources | **Register / Membership** | same registration page |
 | Footer → Resources | **Member Login** | `https://www.clubassistant.com/clubs/?c=<id>` (sign-in with the club prefilled) |
+| AI agents | Both links under "Links" in `/llms.txt`, and as `club.clubAssistant` `{registration, login}` in `/api/content` and `data/site.json` | same two pages |
 
 **Custom URLs (rarely needed):** if a club's pages live elsewhere, override either
 link. Overrides apply only while `clubAssistantId` is set, and must be https:

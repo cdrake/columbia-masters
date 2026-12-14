@@ -83,6 +83,8 @@ export interface ClubInfo {
   documents: { label: string; url: string }[];
   /** Vendor team store; its login form needs a POST, so agents get the page + login instead. */
   teamStore?: { url: string; login: string };
+  /** Club Assistant registration/renewal and member-login pages (tenant.json clubAssistantId). */
+  clubAssistant?: { registration: string; login: string };
 }
 
 export interface SiteManifest {
@@ -428,8 +430,13 @@ export function llmsTxt(m: SiteManifest, c: ClubContent): string {
   }
 
   const links = [...club.socials, ...club.documents];
-  if (links.length || club.teamStore) {
+  const ca = club.clubAssistant;
+  if (links.length || club.teamStore || ca) {
     out.push("## Links", "");
+    if (ca) {
+      out.push(`- [Join or renew membership (Club Assistant)](${ca.registration})`);
+      out.push(`- [Member login (Club Assistant)](${ca.login})`);
+    }
     for (const l of links) out.push(`- [${l.label}](${l.url.startsWith("/") ? d + l.url : l.url})`);
     if (club.teamStore) out.push(`- Team store (login: ${club.teamStore.login}) at ${club.teamStore.url}`);
     out.push("");
