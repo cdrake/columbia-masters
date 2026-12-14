@@ -147,6 +147,7 @@ export function tenantPlugin(webRoot: string, slug: string): Plugin[] {
         ...(tenant.config.teamStore ? { teamStore: tenant.config.teamStore } : {}),
         // Dev serves uploads from web/.dev-photos/ (admin-dev-api.ts).
         photoBase: isDev ? DEV_PHOTO_BASE : (tenant.config.photos?.baseUrl ?? ""),
+        videosShown: tenant.config.photos?.videosShown ?? 6,
       };
       return `export default ${JSON.stringify(runtime)};`;
     },
