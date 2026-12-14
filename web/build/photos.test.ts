@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { emptyIndex, handlePhotoRequest, handleVideoUpload, type PhotoIndex, type PhotoStore } from "../shared/photos.ts";
+import { emptyIndex, handlePhotoRequest, handleVideoUpload, reorderVideos, type PhotoIndex, type PhotoStore } from "../shared/photos.ts";
 
 function memoryStore() {
   const files = new Map<string, Uint8Array | string>();
@@ -86,4 +86,6 @@ test("reordering videos keeps every clip and refuses a stale list", async () => 
   assert.deepEqual(order(res), [b, a]);
   const stale = await handlePhotoRequest(store, "colm", { action: "order", slug: event.slug, keys: [b, b] }, 1e9);
   assert.equal(stale.status, 409);
+  const weekly = (await reorderVideos(store, "colm", (keys) => [...keys].reverse())) as PhotoIndex;
+  assert.deepEqual(weekly.events[0].videos!.map((v) => v.key), [a, b]);
 });

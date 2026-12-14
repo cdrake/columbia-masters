@@ -192,6 +192,18 @@ async function updateIndex(
   return fail(409, "Lots of uploads at once. Try that photo again.");
 }
 
+/** Reorder every event's videos in place (weekly ranking); the set of clips never changes. */
+export async function reorderVideos(store: PhotoStore, tenant: string, order: (keys: string[]) => string[]) {
+  return updateIndex(store, indexKey(tenant), (index) => {
+    for (const evt of index.events) {
+      if (!evt.videos || evt.videos.length < 2) continue;
+      const byKey = new Map(evt.videos.map((v) => [v.key, v]));
+      evt.videos = order([...byKey.keys()]).map((k) => byKey.get(k)!);
+    }
+    return index;
+  });
+}
+
 function validateMeta(event: PhotoEventInput | undefined, caption: unknown): string[] {
   const errs = validateEvent(event);
   if (caption !== undefined && (typeof caption !== "string" || caption.length > 200)) {

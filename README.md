@@ -309,7 +309,7 @@ Setup: Storage & Databases → D1 → Create database (for example `club-stats`;
 
 ### Choosing Which Videos Show First
 
-`hatch run video-looks -- --tenant colm` grabs three tiny frames from every uploaded clip (seeking over HTTP, so clips aren't downloaded whole) and writes a small visual fingerprint per clip to `public/data/video-looks.json`; commit it. Rerun after big uploads. In `/admin/photos/`, **Rank videos by variety and views** reorders the event's videos: each next clip is the one furthest from those already picked, nudged up by plays and more by watches to the end. With no views yet it is pure variety. Press it again after people have watched for a while. Clips marked "Shown first" are the ones the gallery shows before "Show all". Clips uploaded after the last `video-looks` run count as different from everything.
+`hatch run video-looks -- --tenant colm` grabs three tiny frames from every uploaded clip (seeking over HTTP, so clips aren't downloaded whole) and writes a small visual fingerprint per clip to `public/data/video-looks.json`; commit it. Rerun after big uploads. In `/admin/photos/`, **Rank videos by variety and views** reorders the event's videos: each next clip is the one furthest from those already picked, nudged up by plays and more by watches to the end. With no views yet it is pure variety. The site also reruns this ranking on its own: the first gallery play at least a week after the last ranking reorders every event (a week with no plays changes nothing). Clips marked "Shown first" are the ones the gallery shows before "Show all". Clips uploaded after the last `video-looks` run count as different from everything.
 
 ## Scraper Documentation
 

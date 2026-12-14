@@ -4,41 +4,9 @@
 // The public gallery reads <tenant>/index.json from the bucket's public URL,
 // never through a Function.
 
-import { DEFAULT_QUOTA_BYTES, emptyIndex, handlePhotoRequest, handleVideoUpload, type PhotoIndex, type PhotoStore } from "../../../shared/photos";
-import { fail, json, type AdminFunction, type R2Bucket } from "./_lib";
-
-function r2Store(bucket: R2Bucket): PhotoStore {
-  return {
-    async readIndex(key) {
-      const obj = await bucket.get(key);
-      if (!obj) return { index: emptyIndex(), version: null };
-      return { index: JSON.parse(await obj.text()) as PhotoIndex, version: obj.etag };
-    },
-    async writeIndex(key, index, version) {
-      // Conditional put: null means another upload changed the index first.
-      // (The very first write is unconditional; a race there only loses one entry.)
-      const res = await bucket.put(key, JSON.stringify(index), {
-        httpMetadata: { contentType: "application/json", cacheControl: "no-cache" },
-        ...(version ? { onlyIf: { etagMatches: version } } : {}),
-      });
-      return res !== null;
-    },
-    async putFile(key, bytes, contentType) {
-      // Keys are unique per upload, so browsers and the CDN can cache them forever.
-      await bucket.put(key, bytes, {
-        httpMetadata: { contentType, cacheControl: "public, max-age=31536000, immutable" },
-      });
-    },
-    async remove(keys) {
-      await bucket.delete(keys);
-    },
-    async tenants() {
-      // One list call per request (a Class A op; 1M/month free).
-      const res = await bucket.list({ delimiter: "/" });
-      return res.delimitedPrefixes.map((p) => p.replace(/\/$/, ""));
-    },
-  };
-}
+import { DEFAULT_QUOTA_BYTES, handlePhotoRequest, handleVideoUpload } from "../../../shared/photos";
+import { r2Store } from "../_photo-store";
+import { fail, json, type AdminFunction } from "./_lib";
 
 export const onRequestPost: AdminFunction = async ({ request, env }) => {
   if (!env.PHOTOS) return fail(503, "Photo uploads aren't set up on this deployment yet (no PHOTOS bucket).");
