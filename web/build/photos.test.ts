@@ -75,3 +75,15 @@ test("editing an event changes its details and keeps its uploads", async () => {
   const missing = { ...edit, slug: "nope" };
   assert.equal((await handlePhotoRequest(store, "colm", { action: "event", event: missing }, 1e9)).status, 404);
 });
+
+test("reordering videos keeps every clip and refuses a stale list", async () => {
+  const { store } = memoryStore();
+  await handleVideoUpload(store, "colm", videoForm(mp4), 1e9);
+  await handleVideoUpload(store, "colm", videoForm(mp4), 1e9);
+  const order = (res: { body: unknown }) => (res.body as { index: PhotoIndex }).index.events[0].videos!.map((v) => v.key);
+  const [a, b] = order(await handlePhotoRequest(store, "colm", { action: "list" }, 1e9));
+  const res = await handlePhotoRequest(store, "colm", { action: "order", slug: event.slug, keys: [b, a] }, 1e9);
+  assert.deepEqual(order(res), [b, a]);
+  const stale = await handlePhotoRequest(store, "colm", { action: "order", slug: event.slug, keys: [b, b] }, 1e9);
+  assert.equal(stale.status, 409);
+});

@@ -18,6 +18,7 @@ import {
 } from "../../shared/photos";
 import type { GalleryEvent } from "../types";
 import type { VideoStats } from "../../shared/video-stats";
+import { rankVideos, type VideoLooks } from "../../shared/video-rank";
 import { ApiFailure, photos as api, uploadVideo, videoStats } from "./api";
 import tenant from "virtual:tenant";
 import { field, h } from "./dom";
@@ -61,6 +62,7 @@ const ui = {
   editType: h("select", {}, h("option", { value: "meet" }, "Meet"), h("option", { value: "social" }, "Social / practice")),
   editCourse: courseSelect(),
   editSave: h("button", { class: "adm-secondary", type: "submit" }, "Save event details"),
+  rank: h("button", { class: "adm-secondary", type: "button" }, "Rank videos by variety and views"),
 };
 
 function fmtBytes(n: number): string {
@@ -95,16 +97,19 @@ function renderExisting() {
   const evt = state.index.events.find((e) => e.slug === ui.event.value);
   const items = [
     ...(evt?.photos ?? []).map((p) => ({ key: p.key, preview: p.thumb, caption: p.caption, views: "" })),
-    ...(evt?.videos ?? []).map((v) => ({
+    ...(evt?.videos ?? []).map((v, i) => ({
       key: v.key,
       preview: v.poster,
       caption: v.caption ? `▶ ${v.caption}` : "▶ Video",
-      views: stats[v.key] ? `${stats[v.key].plays} plays · ${stats[v.key].completions} watched to the end` : "0 plays",
+      views:
+        (i < tenant.videosShown ? "Shown first · " : "") +
+        (stats[v.key] ? `${stats[v.key].plays} plays · ${stats[v.key].completions} watched to the end` : "0 plays"),
     })),
   ];
   ui.existingTitle.textContent = evt ? `Uploaded to ${evt.name} (${items.length})` : "";
   // Only uploaded events are editable; static gallery events live in the repo.
   ui.edit.hidden = !evt;
+  ui.rank.hidden = (evt?.videos?.length ?? 0) < 2;
   if (evt) {
     ui.editName.value = evt.name;
     ui.editDate.value = evt.date;
@@ -292,6 +297,29 @@ async function saveEvent(e: Event) {
   }
 }
 
+async function rankEventVideos() {
+  const slug = ui.event.value;
+  const evt = state.index.events.find((e) => e.slug === slug);
+  if (!evt?.videos) return;
+  ui.rank.disabled = true;
+  try {
+    // Written by `hatch run video-looks`; clips without a fingerprint count as new and different.
+    const looks: VideoLooks = await fetch("/data/video-looks.json", { cache: "no-cache" })
+      .then((r) => (r.ok ? r.json() : {}))
+      .catch(() => ({}));
+    const keys = rankVideos(evt.videos.map((v) => v.key), looks, stats);
+    state = await api({ action: "order", slug, keys });
+    render(slug);
+    ui.progress.replaceChildren(
+      h("li", { class: "ph-ok" }, `Videos reordered. The gallery shows the first ${tenant.videosShown}.`)
+    );
+  } catch (err) {
+    showError(err);
+  } finally {
+    ui.rank.disabled = false;
+  }
+}
+
 function showError(e: unknown) {
   ui.progress.replaceChildren(h("li", { class: "ph-fail" }, e instanceof Error ? e.message : String(e)));
 }
@@ -328,8 +356,9 @@ async function main() {
   ui.edit.append(
     field("Event name", ui.editName),
     h("div", { class: "ph-row" }, field("Date", ui.editDate), field("Type", ui.editType), field("Course", ui.editCourse)),
-    h("div", { class: "adm-actions" }, ui.editSave)
+    h("div", { class: "adm-actions" }, ui.editSave, ui.rank)
   );
+  ui.rank.addEventListener("click", rankEventVideos);
 
   app.replaceChildren(
     h(
