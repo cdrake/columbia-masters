@@ -38,7 +38,7 @@ Throughout, `<slug>` is the club's lowercase team code, for example `colm`. It i
   - `records.startYear`
   - `colors`: leave this as `{}` to use the theme default.
   - Optional `teamStore` if the club has a vendor team store login (see README "Team Store Button").
-  - `clubAssistantId`: the copy has COLM's (`2735`). Set it to the new club's ID, or delete the line if the club doesn't use Club Assistant (see README "Enabling Club Assistant").
+  - Optional `clubAssistantId`: the copy doesn't have it. Add the new club's ID if the club uses Club Assistant (see README "Enabling Club Assistant").
 - [ ] Rewrite the content:
   - `content/about.md`
   - `content/coaches/*.md` (frontmatter: `name`, `photo`)
