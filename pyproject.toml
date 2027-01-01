@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "usms-scraper"
 version = "0.1.0"
-description = "Scrape USMS team records and transform to JSON for Firebase"
+description = "Build the swim club sites' records and content from repo data"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
@@ -13,7 +13,6 @@ dependencies = [
     "beautifulsoup4>=4.12.0",
     "pandas>=2.0.0",
     "lxml>=5.0.0",
-    "selenium>=4.0.0",
 ]
 
 [project.optional-dependencies]
@@ -31,16 +30,11 @@ dependencies = [
     "beautifulsoup4>=4.12.0",
     "pandas>=2.0.0",
     "lxml>=5.0.0",
-    "selenium>=4.0.0",
 ]
 
 [tool.hatch.envs.default.scripts]
-scrape = "python -m usms_scraper.cli scrape {args}"
 transform = "python -m usms_scraper.cli transform {args}"
-all = "python -m usms_scraper.cli all {args}"
-update = "python -m usms_scraper.cli update {args}"
 refresh = "python -m usms_scraper.cli refresh {args}"
-crawl = "python -m usms_scraper.cli crawl {args}"
 sync-content = "python -m usms_scraper.cli sync-content {args}"
 publish = "python -m usms_scraper.cli publish {args}"
 gallery-init = "python -m usms_scraper.cli gallery-init {args}"

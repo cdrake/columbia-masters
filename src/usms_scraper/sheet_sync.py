@@ -5,7 +5,7 @@ HTML (what search engines and no-JS agents see), JSON-LD, data/site.json and the
 static llms.txt are baked from these snapshots at build time. Keeping them current
 keeps all of that current.
 
-Stdlib only (no Selenium etc.) so the scheduled GitHub workflow can run it with a
+Stdlib only so the scheduled GitHub workflow can run it with a
 bare Python: ``PYTHONPATH=src python -m usms_scraper.sheet_sync``.
 
 Idempotent: a file is rewritten only when its content changes, in the same format

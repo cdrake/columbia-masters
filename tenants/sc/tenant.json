@@ -2,7 +2,7 @@
   "kind": "lmsc",
   "slug": "sc",
   "teamCode": "SC",
-  "swimmerPages": true,
+  "swimmerPages": false,
   "swimmerOptOut": [],
   "swimmerAliases": {
     "00110": "01GW4",

@@ -5,13 +5,13 @@ A multi-tenant website platform + data pipeline for US Masters Swimming clubs (f
 ## Architecture
 
 ```
-USMS website → Scraper (Selenium) → CSV → Transformer → JSON ─┐
-Google Sheet (per club: schedule/events/board/content) ───────┼→ Static site (Vite)
-tenants/<slug>/ (identity, bios, classes, fallbacks, assets) ─┘
+Records CSVs (data/csv) → Transformer → JSON ───────────────┐
+Google Sheet (per club: schedule/events/board/content) ─────┼→ Static site (Vite)
+tenants/<slug>/ (identity, bios, classes, fallbacks, assets) ┘
 ```
 
 - **Tenants** live under `tenants/<slug>/` — `tenant.json` (identity, domain, Sheet ids), markdown content (about, coach bios, classes), JSON fallbacks, and the club's static assets in `public/`
-- **Scraper** fetches team records from [usms.org](https://www.usms.org) across all courses (SCY, SCM, LCM), events, genders, and age groups
+- **Records** come from CSVs committed under `data/csv` (all courses, events, genders and age groups). Nothing here loads usms.org pages: the old scraper and its scheduled workflows have been removed, so the records stay as last imported until a new source, such as a USMS data feed, is added. See [DATA.md](DATA.md).
 - **Web build** (`web/`, Vite) renders one club per build: `TENANT=<slug> npm run build` (defaults to `colm`). Each club is its own Cloudflare Pages project pointing at this repo with that env var.
 
 ## Quick Start
@@ -28,24 +28,18 @@ optional feature off; `TENANT=_template npm run build` checks that a plain club 
 
 ## Keeping Data Up to Date
 
-After clubs compete, refresh everything in one shot:
+Rebuild everything in one shot:
 
 ```bash
-hatch run refresh                    # all clubs: scrape current year, rebuild data + indexes
-hatch run refresh -- --tenant colm   # a single club
-hatch run refresh -- --full          # re-scrape all years from each club's startYear
-hatch run refresh -- --skip-scrape   # only rebuild JSON + gallery/locations indexes
+hatch run refresh                          # all clubs: records JSON (if missing), gallery/locations indexes, Sheet snapshot
+hatch run refresh -- --tenant colm         # a single club
+hatch run refresh -- --tenant colm --full  # rebuild that club's records JSON from its CSVs
+hatch run refresh -- --skip-sheet          # don't snapshot the Google Sheet
 ```
 
-`refresh` also snapshots each club's Google Sheet into `tenants/<slug>/content/fallback/` (`--skip-sheet` to skip it; `hatch run sync-content` does only that). The **Sheet content sync** GitHub workflow does the same once a day and commits only when the Sheet changed, so the static HTML that search engines and AI agents read stays current.
+`refresh` works only from files in this repo plus each club's Google Sheet. It snapshots the Sheet into `tenants/<slug>/content/fallback/` (`hatch run sync-content` does only that). The **Sheet content sync** GitHub workflow does the same once a day and commits only when the Sheet changed, so the static HTML that search engines and AI agents read stays current. It is the only scheduled workflow.
 
-Scraping is idempotent — CSVs are only rewritten when USMS shows new or changed records, and the transform/publish step is skipped when nothing changed. Then commit and push: every club's Pages project rebuilds from the same commit.
-
-Single-club update (same behavior the refresh loop uses):
-
-```bash
-hatch run update -- --tenant colm
-```
+`refresh` is idempotent: files are only rewritten when their content changes. Then commit and push: every club's Pages project rebuilds from the same commit.
 
 ## Managing Website Content
 
@@ -311,9 +305,9 @@ Setup: Storage & Databases → D1 → Create database (for example `club-stats`;
 
 `hatch run video-looks -- --tenant colm` grabs three tiny frames from every uploaded clip (seeking over HTTP, so clips aren't downloaded whole) and writes a small visual fingerprint per clip to `public/data/video-looks.json`; commit it. Rerun after big uploads. In `/admin/photos/`, **Rank videos by variety and views** reorders the event's videos: each next clip is the one furthest from those already picked, nudged up by plays and more by watches to the end. With no views yet it is pure variety. The site also reruns this ranking on its own: the first gallery play at least a week after the last ranking reorders every event (a week with no plays changes nothing). Clips marked "Shown first" are the ones the gallery shows before "Show all". Clips uploaded after the last `video-looks` run count as different from everything.
 
-## Scraper Documentation
+## Records Data
 
-For full scraper usage, data formats, and troubleshooting, see [SCRAPER.md](SCRAPER.md).
+For the CSV and JSON formats, where each club's records live, and how to add records from another source, see [DATA.md](DATA.md).
 
 ## License
 

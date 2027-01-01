@@ -84,7 +84,7 @@ export interface ClassProgram {
   taglineHtml: string;
 }
 
-/** A state site's club, from public/data/clubs.json (written by `refresh` from the crawl). */
+/** A state site's club, from public/data/clubs.json (written by `refresh` from data/csv/usms). */
 export interface ClubEntry {
   code: string;
   name?: string;

@@ -6,7 +6,7 @@ Throughout, `<slug>` is the club's lowercase team code, for example `colm`. It i
 
 ## 0. Collect from the club
 
-- [ ] **USMS identity:** team code (e.g. `COLM`), LMSC name and number. Look up the LMSC number (the `lmscId`) by name in the `LMSCS` table in `src/usms_scraper/crawl.py`.
+- [ ] **USMS identity:** team code (e.g. `COLM`), LMSC name and number. Look up the LMSC number (the `lmscId`) by name in the `LMSCS` table in `src/usms_scraper/lmscs.py`.
 - [ ] **Basics:** club name, short name, one-sentence description, home pool name and street address.
 - [ ] **Hero text:** a short subtitle and a tagline.
 - [ ] **About:** an "About" paragraph or two, and a schedule note (membership or day-pass rules).
@@ -14,7 +14,7 @@ Throughout, `<slug>` is the club's lowercase team code, for example `colm`. It i
 - [ ] **Coaches:** name, photo and short bio for each coach (optional).
 - [ ] **Branding:** a logo or icon for the favicons, if the club has one.
 - [ ] **Editors:** the email address of each person who will edit the site. Keep the list short: see [Free-tier limits](#free-tier-limits).
-- [ ] **Records:** the first year the club's records should go back to (`records.startYear`).
+- [ ] **Records:** the first year the club's records should go back to (`records.startYear`), and the records themselves as CSV files if the club has them. Nothing in this repo pulls records from usms.org, so a new club's records come from the club until a USMS data source is agreed.
 - [ ] **Club Assistant (optional):** if the club registers members through Club Assistant, its club ID: the `c=` number in its online registration URL. See README "Enabling Club Assistant".
 
 ## 1. Google Sheet (club content)
@@ -48,12 +48,13 @@ Throughout, `<slug>` is the club's lowercase team code, for example `colm`. It i
 - [ ] `content/pages/home.json`: keep the COLM copy. The club can rearrange it in the editor later.
 - [ ] `content/site.json`: delete it to start on Lane Line, or set `{ "theme": "<id>" }`.
 - [ ] Replace the favicons and icons in `public/`.
-- [ ] Load the club's records:
+- [ ] Load the club's records. Put its CSVs in `data/csv/<slug>/` (one per course and season, columns in [DATA.md](DATA.md)). If the club has none yet, remove the Records section from `content/pages/home.json` instead.
   ```bash
   hatch run refresh -- --tenant <slug> --full
   cd web && TENANT=<slug> npm run build     # must pass
   TENANT=<slug> npm run dev                 # eyeball it at http://localhost:5173/
   ```
+- [ ] Leave `swimmerPages` out of `tenant.json` (it defaults to off). Per-swimmer pages stay off unless the club and USMS agree to them.
 - [ ] Commit and push to `main`. Admin commits also land on `main`, so pull first.
 
 ## 3. Cloudflare Pages project
@@ -67,7 +68,7 @@ All of these steps are in the Cloudflare dashboard (account christopher.a.drake@
   - Build output: `dist`
   - Root directory: `web`
 - [ ] Build env var: `TENANT` = `<slug>`. Set this before the first deploy.
-- [ ] Settings → Build → **Build watch paths** → Include `web/*` and `tenants/<slug>/*`. **This step is required.** Without it, every commit (including the twice-daily crawl commits) rebuilds every club. See [Free-tier limits](#free-tier-limits).
+- [ ] Settings → Build → **Build watch paths** → Include `web/*` and `tenants/<slug>/*`. **This step is required.** Without it, every commit (including the daily Sheet sync commits) rebuilds every club. See [Free-tier limits](#free-tier-limits).
 - [ ] Wait for the first deploy, then check that `https://<project>.pages.dev/` loads. The club is now live on a free address.
 - [ ] **Custom domains** → Set up a custom domain → `<slug>.swimclubs.org` → **Activate domain**.
   - Cloudflare creates the CNAME automatically, because `swimclubs.org` is in the same account.
@@ -125,7 +126,7 @@ These are the limits that actually bind as the number of clubs grows:
 | Limit | Free allowance | How we stay under it |
 |---|---|---|
 | Zero Trust seats | 50 users, shared across **all** clubs | Only list real editors (2–3 per club). "Remove inactive users from seats" is set to 1 month. Check the seat count under Zero Trust → Settings. |
-| Pages builds | 500 per month, account-wide | Build watch paths (step 3). Crawl and refresh commits only rebuild the clubs whose files changed. |
+| Pages builds | 500 per month, account-wide | Build watch paths (step 3). Sheet sync and refresh commits only rebuild the clubs whose files changed. |
 | Pages custom domains | 100 per project | One or two per club. |
 | Functions (admin, records, content API and `/llms.txt`) | 100k requests per day, account-wide | Only those routes run Functions; page views are static. Sheet reads are cached 5 minutes. Never add a root `functions/_middleware.ts`. |
 | `swimclubs.org` | about $11.20 per year, auto-renew on | This is the only recurring cost. Every club subdomain depends on it. |

@@ -24,7 +24,7 @@ class Tenant:
 
     @property
     def is_lmsc(self) -> bool:
-        """State/LMSC site: records come from the nationwide crawl, not a team scrape."""
+        """State/LMSC site: records come from the LMSC CSVs in data/csv/usms."""
         return self.raw.get("kind") == "lmsc"
 
     @property
@@ -33,7 +33,7 @@ class Tenant:
 
     @property
     def lmsc_club_csv_dir(self) -> Path:
-        """Crawl phase 2: every club's own top-10s, one CSV per course/year."""
+        """Every club's own top-10s (from the retired crawl), one CSV per course/year."""
         return Path("data") / "csv" / "usms" / self.lmsc_id
 
     @property

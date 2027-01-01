@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Multi-tenant platform for US Masters Swimming club sites (first tenant: COLM). Two halves:
 
-- **Python pipeline** (hatch project, `src/usms_scraper/`) scrapes USMS team records into CSV, transforms to JSON, and rebuilds gallery/locations indexes — per tenant.
+- **Python pipeline** (hatch project, `src/usms_scraper/`; the name is historical) transforms the records CSVs committed under `data/csv` to JSON, snapshots each club's Google Sheet, and rebuilds gallery/locations indexes — per tenant. It never loads usms.org pages: the Selenium scraper, the nationwide crawl and their workflows have been removed. Don't add code that fetches usms.org; new records come from an agreed data source (see DATA.md).
 - **Web app** (`web/`, vanilla TypeScript + Vite, no framework) builds one static club site per `TENANT=<slug>` from the tenant registry. Each club is its own Cloudflare Pages project on this repo (root dir `web`, build `npm run build`, env `TENANT=<slug>`).
 
 ## Commands
@@ -15,21 +15,13 @@ Multi-tenant platform for US Masters Swimming club sites (first tenant: COLM). T
 # Enter dev environment
 hatch shell
 
-# One-shot data refresh (ALL tenants: scrape current year, rebuild JSON + indexes)
+# One-shot refresh from repo data (ALL tenants: records JSON if missing, indexes, Sheet snapshot)
 hatch run refresh
-hatch run refresh -- --tenant colm --full   # one club, all years from records.startYear
-hatch run refresh -- --skip-scrape          # indexes only, no network (also skips the Sheet sync)
-hatch run refresh -- --skip-sheet           # scrape, but don't snapshot the Google Sheet
+hatch run refresh -- --tenant colm --full   # rebuild one club's records JSON from its CSVs
+hatch run refresh -- --skip-sheet           # don't snapshot the Google Sheet (then no network at all)
 hatch run sync-content                       # Sheet → content/fallback/*.json only (daily via sheet-sync.yml)
 
-# Nationwide paced crawl (every LMSC + club; resumes from data/usms/crawl_state.json)
-hatch run crawl                              # one slice; scheduled twice daily by usms-crawl.yml
-hatch run crawl -- --status                  # progress + next budget, no browser
-# Monthly update (usms-update.yml): previous + current year only, own checkpoint
-hatch run crawl -- --state data/usms/update/state.json --status
-
-# Single-club update / publish (tenant-aware defaults)
-hatch run update -- --tenant colm
+# Single-club publish (tenant-aware defaults)
 hatch run publish -- --tenant colm
 
 # Gallery / locations (default to --tenant colm)
@@ -49,13 +41,12 @@ ruff format src/
 
 ## Architecture
 
-Pipeline per tenant: **scrape HTML → data/csv/<slug>/ → transform → tenants/<slug>/public/data/ → static build**.
+Pipeline per tenant: **data/csv/<slug>/ (state sites: data/csv/usms/<lmscId>/) → transform → tenants/<slug>/public/data/ → static build**. Formats: DATA.md.
 
 - `tenants/<slug>/` — the tenant registry. `tenant.json` (identity, domain, colors, socials, Google Sheet publishedId + per-tab gids, lmscId, records.startYear), `content/` (about.md, coaches/*.md with frontmatter, classes/*.md, fallback/{schedule,events,board}.json, pages/*.json — editor-managed page layouts, home.json = `/`, optional site.json — design theme + accent), and `public/` (that club's static assets + generated data/gallery/locations indexes; becomes Vite's publicDir).
 - `src/usms_scraper/tenants.py` — `Tenant` dataclass + `load_tenants()`; path properties for all per-tenant dirs.
-- `src/usms_scraper/cli.py` — argparse CLI. `refresh` is the one-shot across tenants; `update`/`publish` and the gallery/locations commands accept `--tenant` and derive defaults from the registry. Core helpers: `_scrape_and_diff` (idempotent CSV update), `_publish_records` (transform + copy + index.json), `_update_data_index` (creates data/index.json from tenant.json when missing).
-- `src/usms_scraper/scraper.py` — `USMSScraper` fetches USMS top-times pages; `ScraperConfig` holds URL patterns that may need updating if the USMS site changes.
-- `src/usms_scraper/crawl.py` — paced nationwide crawl: `LMSCS` table, `CrawlState` checkpoint (per-run budget = remaining requests / runs left before the deadline), `UsmsCrawler` drives headless Chrome straight to `toptenlocalind.php` GET URLs. Output under `data/csv/usms/<lmscId>/`; parsing is shared with the team scraper via `parse_top_ten_html`.
+- `src/usms_scraper/cli.py` — argparse CLI. `refresh` is the one-shot across tenants; `publish` and the gallery/locations commands accept `--tenant` and derive defaults from the registry. Core helpers: `_publish_records` (transform + copy + index.json), `_publish_lmsc_records` / `_publish_lmsc_clubs` (state sites), `_update_data_index` (creates data/index.json from tenant.json when missing).
+- `src/usms_scraper/lmscs.py` — `LMSCS` table (LMSC ID → name) for tenant.json `lmscId`.
 - `src/usms_scraper/transformer.py` / `models.py` — CSV → `TeamRecord` JSON (camelCase for the site; deterministic IDs `{team}_{event}_{course}_{gender}_{ageGroup}`).
 - `web/build/` — Vite tenant plugin: `load-tenant.ts` (load + validate tenant files incl. pages), `render.ts` (HTML renderers for head/JSON-LD/sections), `pages.ts` (markers, nav, `composePage`), `sections/*.html` (built-in section partials, one per home section), `tenant-plugin.ts` (a `tenant-theme` pre-order plugin injects the theme stylesheet/fonts at `<!-- tenant:theme -->` and `data-theme` + accent vars on `<html>` so Vite bundles the CSS; transformIndexHtml shell; `generateBundle` composes `index.html` + `<slug>/index.html` per page; `virtual:tenant`; robots/sitemap/llms), `admin-dev-api.ts` (dev-only `/api/admin/*` that writes tenant files).
 - `web/index.html` — the page shell (head, nav, footer) with `<!-- tenant:page-nav -->` / `<!-- tenant:page-body -->`; sections live in `web/build/sections/`. Element ids must be preserved: the runtime (main.ts) and the Google Sheet content-tab overrides target them. main.ts must stay null-safe — sections can be hidden or absent (non-home pages).
@@ -74,8 +65,8 @@ Pipeline per tenant: **scrape HTML → data/csv/<slug>/ → transform → tenant
 - Optional `timeZone` in tenant.json (default America/New_York) decides which events count as upcoming.
 - Optional `tenant.json` `teamStore` (validated in web/shared/team-store.ts) renders a POST login form in the footer and for Events rows whose url is `team-store`; agents get the store page + login via llms.txt and `/api/content` instead.
 - The `faq` Sheet tab is optional (gid lives at `sheet.gids.faq`); tenants without it just show the static fallback. See README.md "Adding the FAQ Tab" for setup.
-- `hatch run refresh` must stay idempotent: no-op when USMS has no new records and indexes are current.
-- USMS HTML parsing in `_parse_results_table()` is generic and may need adjustment when the site structure changes — check `ScraperConfig` URL patterns first.
+- `hatch run refresh` must stay idempotent: no-op when the CSVs, Sheet and indexes haven't changed.
+- Swimmer pages (`tenant.json` `swimmerPages`, built by `swimmerPages()` in pages.ts) are off for every club; leave them off unless the club and USMS have agreed to per-swimmer pages.
 - Ruff config: line-length 100, target Python 3.10. Web: `tsc && vite build` typechecks `web/src/` only (web/build/ is bundled by Vite's esbuild).
 - Admin editor commits land on `main` (`[admin:<slug>] …` commits); pull before pushing refresh commits. Page JSON is written as `JSON.stringify(page, null, 2) + "\n"` — keep hand edits in that format so no-op publishes don't produce diffs.
 - Migration/infra history: `MIGRATION_CLOUDFLARE.md` (GitHub Pages → Cloudflare, DNS rollback snapshot).
